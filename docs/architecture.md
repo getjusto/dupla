@@ -136,7 +136,9 @@ Two things skip it: the app's own tools, except the ones that act on a page, and
 
 ## The gateway
 
-A local MCP server with the app's own tools (`app_tools.rs`): showing something beside the chat and using the browser there. Each run of an assistant has a random token, valid while it runs and only for its chat.
+A local MCP server with the app's own tools (`app_tools.rs`): showing something beside the chat, using the browser there and proposing feedback. Each run of an assistant has a random token, valid while it runs and only for its chat.
+
+`send_feedback` is the only tool about the app itself (`feedback.rs`). An assistant calls it when the person asks, or when the app got in its way, and the call only leaves a `Feedback` item in the chat: the card shows everything that would be sent, and nothing leaves the computer until the person accepts. The files are compressed at that moment, up to 15 MB, in the folder of the chat, where the assistant can't change them. Then the app posts the text to `FEEDBACK_URL` (`identity.rs`) and uploads the zip to the address it answers. The id of the item goes with it, so sending it again after a failure doesn't make another one.
 
 `turns.rs` tells the commands of the project's program from the rest, to name the platform in the chat, and loads the site again after one that changed something.
 
@@ -168,6 +170,7 @@ When the person changes the assistant of a chat, or the provider of Codex, the n
 | --- | --- |
 | The assistant changes other files | Codex's sandbox and the automatic review of both. Reading them isn't limited, except by the questions of macOS |
 | It sends data out | Only the review, and Codex's doesn't look at the network of commands that stay in its sandbox. A page or a file with hidden instructions could try it: the assistant is told that what it reads is data. The interface doesn't load remote images |
+| It sends the makers of the app something private | Only the person sends it, from a card that shows the text, the files and the rest of what goes |
 | It changes the store by mistake | The automatic review, with the limits above |
 | It shows files of the person as if they were its own | «Archivos» and the messages only open what is in `work`, without following links out of it |
 | It loses or spoils what was good | Every file of `out` has its versions, out of its reach |
@@ -244,6 +247,7 @@ Debug builds read these variables. Release builds ignore them.
 | Variable | For |
 | --- | --- |
 | `DUPLA_DATA_DIR` | Another folder for the app's data, with the database and the projects |
+| `DUPLA_FEEDBACK_URL` | Another service for the feedback. Without it, what you send in a test reaches Justo |
 | `DUPLA_ANTHROPIC_API_URL` | A fake model for Claude Code. For Codex, `openai_base_url` in its configuration |
 
 To try the app as another person, without programs or sessions, open it with another `HOME`.

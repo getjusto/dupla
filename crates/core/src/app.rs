@@ -26,7 +26,9 @@ use crate::results::{self, Deletions};
 use crate::store::{ChatRecord, Store, new_id, now_ms};
 use crate::terminal::Terminals;
 use crate::turns::{self, Start, Turns};
-use crate::{attachments, backups, browser_tools, documents, http, instructions, links, text};
+use crate::{
+    attachments, backups, browser_tools, documents, feedback, http, instructions, links, text,
+};
 
 /// How long a deleted chat can come back.
 const DELETED_CHAT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
@@ -577,6 +579,17 @@ impl Dupla {
             self.send_message(&chat_id, &message, &[]).await?;
         }
         Ok(())
+    }
+
+    // Feedback for the makers of the app.
+
+    /// Sends what an assistant proposed: the person accepted.
+    pub async fn send_feedback(&self, item_id: &str) -> Result<()> {
+        feedback::send(&self.core, item_id).await
+    }
+
+    pub fn decline_feedback(&self, item_id: &str) -> Result<()> {
+        feedback::decline(&self.core, item_id)
     }
 
     // Attachments. A file comes in parts, because it can be longer than what fits in a call.

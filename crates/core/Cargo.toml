@@ -35,3 +35,4 @@ tracing.workspace = true
 ts-rs = { version = "11", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 url.workspace = true
 uuid = { version = "1", features = ["v4", "v7"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

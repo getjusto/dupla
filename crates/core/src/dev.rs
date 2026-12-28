@@ -14,3 +14,5 @@ pub fn setting(name: &str) -> Option<String> {
 pub const DATA_DIR: &str = "DUPLA_DATA_DIR";
 /// `https://api.anthropic.com` replacement.
 pub const ANTHROPIC_API_URL: &str = "DUPLA_ANTHROPIC_API_URL";
+/// Where the feedback goes, instead of `identity::FEEDBACK_URL`.
+pub const FEEDBACK_URL: &str = "DUPLA_FEEDBACK_URL";

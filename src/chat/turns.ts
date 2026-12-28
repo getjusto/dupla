@@ -48,6 +48,8 @@ function isShown({content}: ChatItem): boolean {
     case 'view':
     case 'error':
       return true
+    case 'feedback':
+      return content.status !== 'declined'
     case 'approval':
     case 'question':
       return content.status === 'waiting'
@@ -123,7 +125,8 @@ function toTurn(items: readonly ChatItem[], known: ReadonlySet<string>): Turn {
       // It is being solved.
       turn.shown = turn.shown.filter(shown => !isOf('error')(shown))
     } else if (isShown(item)) turn.shown.push(item)
-    else turn.work.push(item)
+    // One the person didn't want to send leaves nothing.
+    else if (!isOf('feedback')(item)) turn.work.push(item)
   }
   const answer = turn.work.at(-1)
   if (answer && isOf('assistant')(answer)) {

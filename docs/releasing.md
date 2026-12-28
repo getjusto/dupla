@@ -21,7 +21,7 @@ The public half of the last one is in `src-tauri/tauri.release.conf.json`, insid
 
 To withdraw a version, delete its release: the previous one is the last again, and the copies that didn't change yet stay as they are. The ones that did only change to a newer version.
 
-`yarn build` makes a copy that doesn't update itself. A fork that publishes its own needs its own key and address in `tauri.release.conf.json`.
+`yarn build` makes a copy that doesn't update itself. A fork that publishes its own needs its own key and address in `tauri.release.conf.json`, and its own `FEEDBACK_URL` in `crates/core/src/identity.rs`.
 
 ## Pending
 

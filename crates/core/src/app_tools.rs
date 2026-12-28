@@ -1,11 +1,12 @@
-//! The app's own tools, which every assistant gets: they show something beside the chat and use
-//! the browser there.
+//! The app's own tools, which every assistant gets: they show something beside the chat, use the
+//! browser there and propose feedback for the makers of the app.
 
 use std::sync::LazyLock;
 
 use serde_json::{Value, json};
 
 use crate::browser_tools::BrowserRequest;
+use crate::feedback::FeedbackInput;
 use crate::model::Activity;
 use crate::view_tools::ViewRequest;
 
@@ -39,6 +40,7 @@ pub fn unreviewed() -> Vec<String> {
 #[derive(Debug)]
 pub enum AppTool {
     View(ViewRequest),
+    Feedback(FeedbackInput),
     Browser(BrowserRequest),
 }
 
@@ -46,6 +48,9 @@ impl AppTool {
     pub fn read(name: &str, arguments: &Value) -> Result<Self, String> {
         if let Some(view) = ViewRequest::read(name, arguments) {
             return view.map(Self::View);
+        }
+        if let Some(input) = FeedbackInput::read(name, arguments) {
+            return input.map(Self::Feedback);
         }
         match BrowserRequest::read(name, arguments) {
             Some(request) => request.map(Self::Browser),

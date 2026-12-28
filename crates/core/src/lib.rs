@@ -12,6 +12,7 @@ pub mod core;
 pub mod dev;
 mod documents;
 pub mod error;
+mod feedback;
 pub mod files;
 mod gateway;
 mod http;

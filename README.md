@@ -3,6 +3,7 @@
 *Dupla de Justo* — a Mac app to run your business or projects by chatting with the AI assistant you already have. Create local projects offline, connect remote HTTP MCP servers, or click a link in any compatible platform to bring your store or workspace into the app, already connected as you. Then ask for what you need, and see the result beside the chat: the page before it goes live, the new prices next to the old ones, last week's sales.
 
 - **Your assistant, your account.** Codex and Claude Code run with the session you already have in them. If one is missing, the app installs it and opens its own sign-in, and then keeps it up to date. There is no server of ours in between.
+- **You can tell us what is missing.** Ask the assistant to send us your feedback, with files if they help. You see everything before it goes, and nothing is sent until you accept.
 - **One project per store.** Each one has its chats, its files and its own access, so two brands never mix.
 - **A browser you share.** Your store opens at the right. The assistant can use the same tabs: it looks at a page, clicks, fills in a form and shows you how it looks.
 - **It asks when it matters.** The assistant reviews its own actions: what you asked for gets done, what you didn't is blocked, and choices come as questions with options. The review is a model, so it can be wrong.

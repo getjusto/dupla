@@ -138,6 +138,9 @@ export const app = {
   stopTurn: (chatId: string) => invoke<void>('stop_turn', {chatId}),
   decide: (itemId: string, decision: ApprovalDecision) =>
     invoke<void>('decide', {itemId, decision}),
+  /** Sends what the assistant proposed to tell the makers of the app. */
+  sendFeedback: (itemId: string) => invoke<void>('send_feedback', {itemId}),
+  declineFeedback: (itemId: string) => invoke<void>('decline_feedback', {itemId}),
   /** The answers to a question by the id of each one, or `null` to close it. */
   answer: (itemId: string, answers: Record<string, string[]> | null) =>
     invoke<void>('answer', {itemId, answers}),

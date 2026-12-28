@@ -210,5 +210,44 @@
     "annotations": {
       "readOnlyHint": true
     }
+  },
+  {
+    "name": "send_feedback",
+    "title": "Send feedback to Dupla",
+    "description": "Show a feedback card in the chat for Justo, the makers of Dupla; nothing is sent unless the person reviews and approves it. Use when (1) the person asks to send feedback, an idea, or an issue to Dupla's makers, or (2) on your own, once and after replying, when Dupla or its tools blocked the task or forced a workaround (something was missing, failed, was confusing, or was slow). Do not use if everything worked. Do not ask in chat first; the card asks. Never include customer personal data, passwords, or keys.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["missing_capability", "bug", "confusing", "performance", "other"],
+          "description": "Feedback category: missing_capability (a needed feature or tool is missing), bug (something failed or behaved wrongly), confusing (unclear UI, behavior, or tool design), performance (slow or unresponsive), other (ideas or anything else)."
+        },
+        "feedback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "What happened, what was expected, what would improve it, and enough detail to reproduce it. Write in the person's language, since they read it before sending. Max 5000 characters."
+        },
+        "task": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "What the person was trying to accomplish. Max 2000 characters."
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths relative to the working folder for helpful files (screenshots, logs, the failing file). Up to 20 files, 15 MB total when zipped. Copy files from elsewhere into the working folder first."
+        }
+      },
+      "required": ["category", "feedback"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
   }
 ]
