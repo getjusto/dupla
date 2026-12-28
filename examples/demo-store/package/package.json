@@ -1,0 +1,10 @@
+{
+  "name": "tiendademo",
+  "version": "1.0.0",
+  "description": "The program of the demo platform",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "tiendademo": "cli.mjs"
+  }
+}

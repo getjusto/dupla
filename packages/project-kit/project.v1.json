@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/getjusto/dupla/main/packages/project-kit/project.v1.json",
+  "title": "Dupla project file, version 1",
+  "type": "object",
+  "required": ["protocol", "name", "provider"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "protocol": {"const": 1},
+    "name": {"$ref": "#/$defs/name"},
+    "logo": {"$ref": "#/$defs/address", "description": "PNG, JPEG, WebP or SVG, up to 5 MB."},
+    "admin": {
+      "$ref": "#/$defs/address",
+      "description": "Where people manage the project in your platform."
+    },
+    "adminSignIn": {
+      "$ref": "#/$defs/address",
+      "description": "The page that signs the person in to `admin` with the `adminCode` of the link."
+    },
+    "site": {"$ref": "#/$defs/address", "description": "The project's public site."},
+    "provider": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "url": {"$ref": "#/$defs/address"}
+      }
+    },
+    "cli": {
+      "type": "object",
+      "required": ["package", "command", "login", "status"],
+      "properties": {
+        "package": {
+          "type": "string",
+          "description": "An npm package with its exact version, or the address of a .tgz on the origin of this file.",
+          "anyOf": [
+            {
+              "pattern": "^(@[A-Za-z0-9][\\w.-]*/)?[A-Za-z0-9][\\w.-]*@\\d+\\.\\d+\\.\\d+([-+][A-Za-z0-9.+-]+)?$"
+            },
+            {"pattern": "^https?://.+\\.tgz$"}
+          ]
+        },
+        "command": {"$ref": "#/$defs/plain"},
+        "env": {
+          "type": "object",
+          "description": "Names start like the command. {home} is a private folder for this project.",
+          "propertyNames": {"$ref": "#/$defs/variable"},
+          "additionalProperties": {"type": "string"}
+        },
+        "login": {"$ref": "#/$defs/arguments"},
+        "loginCode": {"$ref": "#/$defs/variable"},
+        "status": {"$ref": "#/$defs/arguments"},
+        "logout": {"$ref": "#/$defs/arguments"},
+        "unreviewed": {
+          "type": "array",
+          "description": "Beginnings of commands that can't change anything people see.",
+          "maxItems": 100,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:/=-]+$"}
+          }
+        }
+      }
+    },
+    "mcp": {
+      "type": "array",
+      "description": "Remote HTTP MCP servers exposed for this project.",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "required": ["id", "url"],
+        "properties": {
+          "id": {"$ref": "#/$defs/plain"},
+          "name": {"$ref": "#/$defs/name"},
+          "url": {"$ref": "#/$defs/address"},
+          "auth": {
+            "type": "string",
+            "enum": ["none", "oauth", "bearer", "headers"],
+            "default": "none"
+          },
+          "clientId": {"type": "string", "minLength": 1, "maxLength": 256},
+          "scopes": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {"type": "string", "minLength": 1, "pattern": "^\\S+$"}
+          },
+          "unreviewed": {
+            "type": "array",
+            "description": "Tool names that run without the assistant's automatic review.",
+            "maxItems": 100,
+            "items": {"type": "string", "pattern": "^[A-Za-z0-9_.:/-]{1,128}$"}
+          }
+        }
+      }
+    },
+    "instructions": {"type": "string", "maxLength": 32768},
+    "guides": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "description", "url"],
+        "properties": {
+          "id": {"$ref": "#/$defs/plain"},
+          "title": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "url": {"$ref": "#/$defs/address"}
+        }
+      }
+    },
+    "starters": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["title", "prompt"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1},
+          "prompt": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "minLength": 1, "maxLength": 80},
+    "plain": {"type": "string", "pattern": "^[A-Za-z0-9][\\w.-]{0,79}$"},
+    "variable": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$"},
+    "arguments": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "address": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(https://|http://(localhost|127\\.0\\.0\\.1)(:\\d+)?(/|$))"
+    }
+  }
+}

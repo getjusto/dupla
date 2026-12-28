@@ -1,0 +1,14 @@
+{
+  "name": "@dupla/demo-store",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A platform that works without any account, to try Dupla and to copy from",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.ts"
+  },
+  "dependencies": {
+    "@dupla/project-kit": "0.1.0"
+  }
+}

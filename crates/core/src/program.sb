@@ -1,0 +1,46 @@
+; What the program of a project can do. Everything else is refused.
+(version 1)
+(deny default)
+
+; What any program needs to start and to run others, which inherit all this.
+(allow process-exec* process-fork sysctl-read ipc-posix-shm-read*)
+(allow signal process-info* (target same-sandbox))
+(allow file-read*)
+(allow file-ioctl file-write-data (regex #"^/dev/tty") (literal "/dev/ptmx"))
+(allow file-write-data (literal "/dev/null") (literal "/dev/zero"))
+(allow file-read* file-write* (regex #"^/dev/fd/"))
+
+; Of the person's files, only the project's.
+(deny file-read-data
+  (subpath "/Users")
+  (subpath (param "PERSON"))
+  (subpath (param "DATA"))
+  (subpath "/Volumes")
+  (subpath "/Library/Keychains")
+  (subpath "/private/tmp")
+  (subpath "/private/var/folders"))
+(allow file-read-data
+  (subpath (param "RUNTIME"))
+  (subpath (param "PACKAGE"))
+  (subpath (param "PRIVATE"))
+  (subpath (param "FOLDER")))
+(allow file-write* (subpath (param "PRIVATE")) (subpath (param "FOLDER")))
+; Assistants and editors run what these say when they open the folder.
+(deny file-write*
+  (subpath (param "FOLDER_AGENTS"))
+  (subpath (param "FOLDER_CLAUDE"))
+  (subpath (param "FOLDER_CODEX"))
+  (subpath (param "FOLDER_GIT"))
+  (subpath (param "FOLDER_MCP"))
+  (subpath (param "FOLDER_VSCODE")))
+
+; The internet, and pages on this computer.
+(allow network* system-socket)
+(allow mach-lookup
+  (global-name "com.apple.SystemConfiguration.DNSConfiguration")
+  (global-name "com.apple.SystemConfiguration.configd")
+  (global-name "com.apple.networkd")
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.system.opendirectoryd.membership")
+  (global-name "com.apple.trustd")
+  (global-name "com.apple.trustd.agent"))

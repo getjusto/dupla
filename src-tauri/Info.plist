@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- The texts macOS adds, such as why a page couldn't load, in the language of the interface. -->
+  <key>CFBundleDevelopmentRegion</key>
+  <string>es</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>es</string>
+    <string>es-419</string>
+  </array>
+  <!-- Why macOS asks the person: what the assistants run counts as this app. -->
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>El asistente usa tu Escritorio para abrir y guardar los archivos que le pidas.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>El asistente usa tu carpeta Documentos para abrir y guardar los archivos que le pidas.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>El asistente usa tu carpeta Descargas para abrir y guardar los archivos que le pidas.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>El asistente usa tus memorias y discos USB para abrir y guardar los archivos que le pidas.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>El asistente usa tus carpetas y discos en red para abrir y guardar los archivos que le pidas.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>El asistente necesita controlar otros programas, como Excel o Mail, para hacer las tareas que le pidas.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>El asistente busca y se conecta a dispositivos de tu red local para hacer lo que le pidas.</string>
+</dict>
+</plist>

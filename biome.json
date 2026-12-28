@@ -1,0 +1,58 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/target",
+      "!**/generated",
+      "!**/gen",
+      "!**/node_modules",
+      "!**/*.md",
+      "!crates/core/page/playwright-injected.js"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded",
+      "bracketSpacing": false,
+      "arrowParentheses": "asNeeded"
+    }
+  },
+  "json": {
+    "formatter": {
+      "bracketSpacing": false
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noRedundantRoles": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["crates/core/page/*.js"],
+      "linter": {
+        "rules": {
+          "performance": {"useDomNodeTextContent": "off"},
+          "complexity": {"noArguments": "off"},
+          "correctness": {"noUnusedVariables": "off"}
+        }
+      }
+    }
+  ]
+}

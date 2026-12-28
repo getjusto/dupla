@@ -1,0 +1,37 @@
+[package]
+name = "dupla-core"
+description = "Dupla without the window: projects, agents and approvals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
+base64 = "0.22"
+calamine = "0.41"
+futures-util = "0.3"
+httpdate = "1"
+libc = "0.2"
+portable-pty = "0.9"
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json", "stream", "http2", "charset"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+rust_xlsxwriter = "0.107.0"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+shlex = "1"
+subtle = "2"
+thiserror = "2"
+tokio.workspace = true
+tokio-util = "0.7"
+toml = { version = "1", default-features = false, features = ["parse", "display", "serde", "std"] }
+tracing.workspace = true
+ts-rs = { version = "11", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
+url.workspace = true
+uuid = { version = "1", features = ["v4", "v7"] }

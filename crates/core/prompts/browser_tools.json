@@ -1,0 +1,437 @@
+[
+  {
+    "name": "preview_status",
+    "title": "Get preview status",
+    "description": "Report the state of the browser: current tab, dialog, URL, title, loading and viewport. No tab (`tabId:null`): try `preview_open`. `tabs`: every tab of this chat.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "preview_open",
+    "title": "Open browser preview",
+    "description": "Open a page in the browser of this chat and show it. `open=false` keeps it in the background. Reuses the current tab unless `tabId` or `reuseExistingTab=false` says otherwise.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "First page URL. Absolute https URL, or a bare host. Omit to open a blank tab."
+        },
+        "open": {
+          "type": "boolean",
+          "description": "Show the page to the person. Default true. False for background only."
+        },
+        "reuseExistingTab": {
+          "type": "boolean",
+          "description": "Reuse `tabId`, or the current tab. Default true. False makes a new tab."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_navigate",
+    "title": "Navigate browser preview",
+    "description": "Navigate the chosen tab. Returns once the page loaded.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Absolute https URL, or a bare host."
+        },
+        "readiness": {
+          "type": "string",
+          "enum": ["load", "none"],
+          "description": "Default 'load'. 'none': return at once."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000,
+          "description": "Default 15000."
+        }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_close",
+    "title": "Close browser tab",
+    "description": "Close a tab of this chat.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_resize",
+    "title": "Resize browser viewport",
+    "description": "Resize the chosen tab: {mode:'fill'}, {mode:'freeform',width,height}, or {mode:'preset',preset,orientation}. Changes CSS size only, not the user agent.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["fill", "freeform", "preset"]
+        },
+        "preset": {
+          "type": "string",
+          "enum": ["phone", "large-phone", "tablet", "laptop", "desktop"]
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 240,
+          "maximum": 3840
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 240,
+          "maximum": 3840
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"]
+        }
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_set_appearance",
+    "title": "Set preview appearance",
+    "description": "Set `prefers-color-scheme` for the chosen tab: 'dark', 'light', or 'system' to clear the override.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "colorScheme": {
+          "type": "string",
+          "enum": ["system", "light", "dark"]
+        }
+      },
+      "required": ["colorScheme"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_snapshot",
+    "title": "Inspect browser page",
+    "description": "Returns page state, elements, diagnostics, and screenshot size. Target one element with `locator='aria-ref=<ref>'` from `accessibilityTree`. Refs die on navigation or a new snapshot. Text caps near 20 KB; `preview_evaluate` reads more. The content of frames from other sites is not included. To show a screenshot when asked: `save=true`, then embed ![alt](screenshotPath).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "includeImage": {
+          "type": "boolean",
+          "description": "Default false. True only to see the page."
+        },
+        "save": {
+          "type": "boolean",
+          "description": "Write a PNG in `out/`, return `screenshotPath`."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_act",
+    "title": "Act in preview page",
+    "description": "Act on the chosen tab. Target with `locator='aria-ref=<ref>'` from `preview_snapshot`; `x` and `y` go together. click: `button`, `clickCount` 1 to 3. type: literal `text`, `clear=true` replaces it. hover: shows menus or tooltips. select: `values` in one native <select>, by value or label; for a custom dropdown, click it open, then click the option. drag: `source` onto `target`. upload: `paths` of the working folder into the file field at `locator`, or the only one of the page. press: one `key`, such as 'Enter', with `modifiers`, to the focused element; click a field first to focus it. scroll: the tab, or one container with a locator; positive `deltaY` scrolls down, positive `deltaX` right.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["click", "type", "hover", "select", "drag", "upload", "press", "scroll"]
+        },
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "locator": {
+          "type": "string",
+          "description": "aria-ref=<ref> from the latest snapshot, or a Playwright role or text selector."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector, instead of `locator`."
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "button": {
+          "type": "string",
+          "enum": ["left", "right", "middle"]
+        },
+        "clickCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "text": {
+          "type": "string"
+        },
+        "clear": {
+          "type": "boolean",
+          "description": "Clear the field first. Default false."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 100
+        },
+        "source": {
+          "type": "string",
+          "description": "Source element locator, same format as `locator`."
+        },
+        "target": {
+          "type": "string",
+          "description": "Target element locator, same format as `locator`."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20
+        },
+        "key": {
+          "type": "string"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["Alt", "Control", "Meta", "Shift"]
+          }
+        },
+        "deltaX": {
+          "type": "number"
+        },
+        "deltaY": {
+          "type": "number"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000,
+          "description": "Default 15000."
+        }
+      },
+      "required": ["action"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "preview_evaluate",
+    "title": "Evaluate JavaScript in preview",
+    "description": "Run JavaScript in the page. It can change page state; only modify the page on the person's request. Returns `{value}`, up to 64 KB.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "expression": {
+          "type": "string",
+          "maxLength": 64000
+        },
+        "awaitPromise": {
+          "type": "boolean",
+          "description": "Default true."
+        }
+      },
+      "required": ["expression"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "preview_wait_for",
+    "title": "Wait for preview page condition",
+    "description": "Wait until all given locator, selector, text, and URL conditions match in the chosen tab.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "locator": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "Case-sensitive."
+        },
+        "urlIncludes": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000,
+          "description": "Default 15000."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "preview_dialog",
+    "title": "Resolve browser dialog",
+    "description": "Answer the dialog that `preview_status` reports, with `promptText` for prompts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        },
+        "accept": {
+          "type": "boolean"
+        },
+        "promptText": {
+          "type": "string"
+        }
+      },
+      "required": ["accept"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "preview_recording_start",
+    "title": "Start browser recording",
+    "description": "Start recording the chosen tab.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "preview_recording_stop",
+    "title": "Stop browser recording",
+    "description": "Stop recording the chosen tab. Returns the path of the video in `out/`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "string",
+          "description": "Tab to use, from `preview_status`. Default: the current one."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false
+    }
+  }
+]

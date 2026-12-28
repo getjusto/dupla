@@ -1,0 +1,19 @@
+{
+  "name": "@dupla/project-kit",
+  "version": "0.1.0",
+  "description": "Types, JSON Schema and a check for the project files of Dupla",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema.json": "./project.v1.json"
+  },
+  "bin": {
+    "dupla-check-project": "./src/check.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

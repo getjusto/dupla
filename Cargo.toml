@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/getjusto/dupla"
+rust-version = "1.97"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "process", "io-util", "net", "sync", "time", "fs"] }
+tracing = "0.1"
+url = { version = "2", features = ["serde"] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Without debug information Cargo strips the macros it compiles, and the `strip` of Xcode 27
+# breaks them when there is a minimum macOS version, as Tauri sets.
+[profile.release.build-override]
+debug = "line-tables-only"
