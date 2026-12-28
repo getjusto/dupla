@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/getjusto/dupla/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU4NjA1M0Q4OEE4N0I2NzcKUldSM3RvZUsyRk5nV05TUDZoUnJtZkp3a2kvMEh5QVF5dUFsbWJvZ0ZyVi9YWitSWTk3c1dkN1gK",
+      "requireSignedVersion": true
+    }
+  }
+}

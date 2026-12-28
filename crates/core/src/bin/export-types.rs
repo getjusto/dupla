@@ -4,8 +4,8 @@ use std::path::Path;
 
 use dupla_core::error::AppError;
 use dupla_core::model::{
-    AgentFolder, AgentModel, AgentStatus, AppEvent, ApprovalDecision, ChatMatch, FileVersion,
-    LocalProjectInput, McpServer, McpServerInput, ModelChoice, NewSheet, OpenAccess,
+    AgentFolder, AgentModel, AgentStatus, AppEvent, AppVersion, ApprovalDecision, ChatMatch,
+    FileVersion, LocalProjectInput, McpServer, McpServerInput, ModelChoice, NewSheet, OpenAccess,
     ProjectPreview, Sheet, WorkspaceFile,
 };
 use ts_rs::TS;
@@ -16,6 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::remove_dir_all(&folder)?;
     AppError::export_all_to(&folder)?;
     AppEvent::export_all_to(&folder)?;
+    AppVersion::export_all_to(&folder)?;
     AgentStatus::export_all_to(&folder)?;
     AgentFolder::export_all_to(&folder)?;
     AgentModel::export_all_to(&folder)?;

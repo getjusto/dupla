@@ -10,9 +10,9 @@ use dupla_core::app::Dupla;
 use dupla_core::error::{AppError, Result};
 use dupla_core::files;
 use dupla_core::model::{
-    AgentFolder, AgentKind, AgentModel, AgentStatus, ApprovalDecision, Chat, ChatItem, ChatMatch,
-    FileVersion, InstallLink, LocalProjectInput, McpServer, McpServerInput, ModelChoice, NewSheet,
-    OpenAccess, ProjectPreview, Sheet, TerminalOutput, Workspace, WorkspaceFile,
+    AgentFolder, AgentKind, AgentModel, AgentStatus, AppVersion, ApprovalDecision, Chat, ChatItem,
+    ChatMatch, FileVersion, InstallLink, LocalProjectInput, McpServer, McpServerInput, ModelChoice,
+    NewSheet, OpenAccess, ProjectPreview, Sheet, TerminalOutput, Workspace, WorkspaceFile,
 };
 use rfd::AsyncFileDialog;
 use tauri::ipc::{InvokeBody, Request};
@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use crate::browser::Tabs;
 use crate::editing::{self, Edit};
+use crate::updates::{self, Updates};
 use crate::{Arrivals, closing, finder, printing};
 
 type App<'a> = State<'a, Arc<Dupla>>;
@@ -38,6 +39,27 @@ pub fn ready(app: App<'_>, arrivals: State<'_, Arrivals>) {
 #[tauri::command]
 pub fn close_window(app: AppHandle) {
     closing::hide_window(&app);
+}
+
+// The app itself.
+
+#[tauri::command]
+pub fn app_version(app: AppHandle, updates: State<'_, Updates>) -> AppVersion {
+    AppVersion {
+        version: app.package_info().version.to_string(),
+        update: updates.state(),
+    }
+}
+
+#[tauri::command]
+pub async fn check_app_update(app: AppHandle) {
+    updates::look(&app).await;
+}
+
+/// Changes to the new version now, without waiting for the person to leave.
+#[tauri::command]
+pub async fn restart_to_update(app: AppHandle) {
+    updates::restart(&app);
 }
 
 // Workspaces.

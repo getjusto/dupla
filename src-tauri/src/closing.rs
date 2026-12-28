@@ -39,6 +39,23 @@ fn ask(title: &str, body: &str, action: &str) -> bool {
     alert.runModal() == NSAlertFirstButtonReturn
 }
 
+/// Whether the app can do `action`, which stops the assistants. Asks if one of them is working. On
+/// the main thread.
+pub fn can_stop_assistants(app: &AppHandle, body: &str, action: &str) -> bool {
+    let working = app.state::<Arc<Dupla>>().working_count();
+    working == 0 || ask(&texts::quit_title(working), body, action)
+}
+
+/// Puts the window away and stops the assistants, with time to keep what they did.
+pub async fn stop_assistants(app: &AppHandle) {
+    if let Some(window) = app.get_window(MAIN) {
+        let _ = window.hide();
+    }
+    let dupla = Arc::clone(&app.state::<Arc<Dupla>>());
+    let _ = tokio::time::timeout(STOP_TIMEOUT, dupla.stop_all()).await;
+    tokio::time::sleep(SAVE_TIME).await;
+}
+
 /// Tells why the app can't start, before it ends. On the main thread.
 pub fn tell_start_error(error: &AppError) {
     let Some(main) = MainThreadMarker::new() else {
@@ -112,21 +129,15 @@ unsafe extern "C-unwind" fn should_terminate(
     let Some(app) = APP.get() else {
         return NSApplicationTerminateReply::TerminateNow;
     };
-    let dupla = Arc::clone(&app.state::<Arc<Dupla>>());
-    let working = dupla.working_count();
-    if working == 0 {
+    if app.state::<Arc<Dupla>>().working_count() == 0 {
         return NSApplicationTerminateReply::TerminateNow;
     }
-    if !ask(&texts::quit_title(working), texts::QUIT_BODY, texts::QUIT) {
+    if !can_stop_assistants(app, texts::QUIT_BODY, texts::QUIT) {
         return NSApplicationTerminateReply::TerminateCancel;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Some(window) = app.get_window(MAIN) {
-            let _ = window.hide();
-        }
-        let _ = tokio::time::timeout(STOP_TIMEOUT, dupla.stop_all()).await;
-        tokio::time::sleep(SAVE_TIME).await;
+        stop_assistants(&app).await;
         let _ = app.run_on_main_thread(|| {
             if let Some(main) = MainThreadMarker::new() {
                 NSApplication::sharedApplication(main).replyToApplicationShouldTerminate(true);

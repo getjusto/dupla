@@ -75,6 +75,12 @@ export function App() {
     openSettings()
   })
 
+  useMenuAction('checkUpdates', () => {
+    setIsSearching(false)
+    openSettings()
+    app.checkAppUpdate()
+  })
+
   const open = useCallback(
     async (workspaceId: string, admin?: string | null) => {
       const hadPages = shownPages.has(workspaceId)

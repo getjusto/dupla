@@ -12,7 +12,11 @@
 
 Dupla is made by Justo and works without a Justo account.
 
-## Try it
+## Install it
+
+Download the [last version](https://github.com/getjusto/dupla/releases/latest) for Macs with Apple Silicon. It keeps itself up to date.
+
+## Try the code
 
 You need macOS 13 or later, [Node](https://nodejs.org) 22.18 or later, [Yarn 1](https://classic.yarnpkg.com) and [Rust](https://rustup.rs) (the version in `rust-toolchain.toml` installs itself).
 
@@ -45,4 +49,4 @@ curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:4747/open/miga
 
 ## License
 
-[Apache 2.0](LICENSE). The chat and the browser tools come from [T3 Code](https://github.com/pingdotgg/t3code), and part of the browser from Playwright: see [THIRD_PARTY.md](THIRD_PARTY.md). Dupla is not an official T3 Code product, and T3 Tools doesn't make or endorse it. Codex, ChatGPT, Claude and Claude Code belong to their owners, who don't make or endorse Dupla.
+[Apache 2.0](LICENSE). The name and logo of Justo aren't part of it. The chat and the browser tools come from [T3 Code](https://github.com/pingdotgg/t3code), and part of the browser from Playwright: see [THIRD_PARTY.md](THIRD_PARTY.md). Dupla is not an official T3 Code product, and T3 Tools doesn't make or endorse it. Codex, ChatGPT, Claude and Claude Code belong to their owners, who don't make or endorse Dupla.

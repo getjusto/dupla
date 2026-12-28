@@ -20,6 +20,13 @@ pub fn quit_title(count: usize) -> String {
 pub const QUIT_BODY: &str = "Si sales ahora, el trabajo se detiene. Lo que ya se hizo queda \
     guardado y puedes retomarlo después. Para no detenerlo, cierra solo la ventana.";
 
+pub const RESTART: &str = "Reiniciar";
+
+/// Asked, with the same title, when the person restarts the app to update it.
+pub const RESTART_BODY: &str = "Si reinicias ahora, el trabajo se detiene. Lo que ya se hizo queda \
+    guardado y puedes retomarlo después. Si prefieres no detenerlo, la actualización se instalará \
+    sola cuando salgas de Dupla.";
+
 /// The app can't open its data.
 pub fn start_error(code: ErrorCode) -> (&'static str, &'static str) {
     match code {

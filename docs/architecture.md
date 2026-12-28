@@ -100,6 +100,8 @@ A message sent while the assistant works goes to the same run (`agents/mod.rs`, 
 
 Closing the window hides it, and the assistants go on (`src-tauri/src/closing.rs`). Leaving the app, in any way, asks first if one is working, stops them and waits for what they did to be saved. `awake.rs` keeps the Mac awake while one works by itself. `notices.rs` tells how an answer ended, or that it waits for the person, only when the window isn't in front.
 
+The app changes to its next version when it ends, never while it runs (`src-tauri/src/updates.rs`). Restarting it to change earlier asks the same as leaving it. [Releasing](releasing.md) says how a version gets to every copy.
+
 «Working» there is `Turns`, and not `Core::is_running`: a terminal is running even if nothing happens in it.
 
 ## The data

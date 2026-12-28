@@ -9,6 +9,7 @@ export type MenuAction =
   /** The same keys, in a page of the browser. */
   | 'findInPage'
   | 'settings'
+  | 'checkUpdates'
   | 'toggleSidebar'
   | 'chooseModel'
   | 'togglePanel'

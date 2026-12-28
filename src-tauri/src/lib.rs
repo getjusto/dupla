@@ -11,6 +11,7 @@ mod notices;
 mod printing;
 mod right_click;
 mod texts;
+mod updates;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -30,6 +31,7 @@ use tauri::{
 use tauri_plugin_deep_link::DeepLinkExt as _;
 use tauri_plugin_opener::OpenerExt as _;
 use tracing_subscriber::EnvFilter;
+use updates::Updates;
 
 /// Label of the window and of the webview with the interface.
 const MAIN: &str = "main";
@@ -227,6 +229,7 @@ pub fn run() {
             });
             app.manage(dupla);
             closing::listen(handle);
+            updates::start(handle)?;
             let choosing = handle.clone();
             notices::listen(move |chat| arrive(&choosing, Arrival::Chat(chat)));
 
@@ -272,6 +275,7 @@ pub fn run() {
             commands::agent_folders,
             commands::choose_agent_folder,
             commands::answer,
+            commands::app_version,
             commands::cancel_agent_setup,
             commands::cancel_mcp_setup,
             commands::cancel_project_setup,
@@ -279,6 +283,7 @@ pub fn run() {
             commands::change_project_account,
             commands::chat_items,
             commands::chats,
+            commands::check_app_update,
             commands::choose_model,
             commands::close_window,
             commands::connect_mcp_server,
@@ -324,6 +329,7 @@ pub fn run() {
             commands::remove_workspace,
             commands::rename_chat,
             commands::rename_file,
+            commands::restart_to_update,
             commands::restore_chat,
             commands::resize_terminal,
             commands::restore_version,
@@ -350,11 +356,11 @@ pub fn run() {
         ])
         .build(tauri::generate_context!());
     match app {
-        Ok(app) => app.run(|app, event| {
+        Ok(app) => app.run(|app, event| match event {
             // The icon of the Dock.
-            if let RunEvent::Reopen { .. } = event {
-                show_window(app);
-            }
+            RunEvent::Reopen { .. } => show_window(app),
+            RunEvent::Exit => app.state::<Updates>().install_on_exit(),
+            _ => {}
         }),
         Err(error) => {
             tracing::error!(%error, "Dupla could not start");

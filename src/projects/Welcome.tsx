@@ -3,6 +3,7 @@ import {type FormEvent, useId, useState} from 'react'
 import appIcon from '../../src-tauri/icons/128x128@2x.png'
 import {Button, IconButton} from '../components/Button.tsx'
 import {ErrorNotice} from '../components/ErrorNotice.tsx'
+import {JustoLogo} from '../components/JustoLogo.tsx'
 import {copy} from '../copy.ts'
 import {app} from '../lib/app.ts'
 import {useApp} from '../lib/appState.ts'
@@ -60,8 +61,8 @@ export function Welcome({
           </IconButton>
         ) : null}
       </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 pb-16">
-        <div className="flex w-full max-w-md flex-col gap-6">
+      <div className="flex min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        <div className="m-auto flex w-full max-w-md flex-col gap-6">
           <div className="flex flex-col items-center gap-4 text-center">
             <img src={appIcon} alt="" className="size-16" />
             <div className="flex flex-col gap-1.5">
@@ -175,6 +176,7 @@ export function Welcome({
               </form>
             )}
           </div>
+          <JustoLogo className="h-4 self-center text-foreground/45" />
         </div>
       </div>
     </main>

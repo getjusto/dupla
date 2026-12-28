@@ -1,10 +1,13 @@
-import {Bot, NotebookPen, Plug, Search, Settings, SquarePen, Trash2} from 'lucide-react'
+import {Bot, NotebookPen, Plug, RotateCw, Search, Settings, SquarePen, Trash2} from 'lucide-react'
 import type {KeyboardEvent, ReactNode} from 'react'
+import {JustoLogo} from '../components/JustoLogo.tsx'
 import {MenuItem} from '../components/Menu.tsx'
 import {ResizeHandle} from '../components/ResizeHandle.tsx'
 import {ScrollArea} from '../components/ScrollArea.tsx'
 import {copy} from '../copy.ts'
+import {app} from '../lib/app.ts'
 import {useApp} from '../lib/appState.ts'
+import {useAppVersion} from '../lib/appVersion.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
 import {ProjectItems} from '../menus/ProjectItems.tsx'
 import type {SettingsSection} from '../settings/SettingsDialog.tsx'
@@ -92,22 +95,26 @@ export function Sidebar({
         </ScrollArea>
         <div className="flex flex-col gap-1 pt-1 pb-1 pl-2">
           <RemovedNotice />
-          <ContextMenu
-            items={SETTINGS.map(({section, icon}) => (
-              <MenuItem key={section} icon={icon} onSelect={() => onOpenSettings(section)}>
-                {copy.settings.sections[section]}
-              </MenuItem>
-            ))}
-          >
-            <button
-              type="button"
-              onClick={() => onOpenSettings('assistants')}
-              className={`${ROW} hover:bg-zinc-950/4 data-[state=open]:bg-zinc-950/6`}
+          <UpdateButton />
+          <div className="flex items-center gap-2">
+            <ContextMenu
+              items={SETTINGS.map(({section, icon}) => (
+                <MenuItem key={section} icon={icon} onSelect={() => onOpenSettings(section)}>
+                  {copy.settings.sections[section]}
+                </MenuItem>
+              ))}
             >
-              <Settings className="size-4 shrink-0 text-muted-foreground" />
-              {copy.sidebar.settings}
-            </button>
-          </ContextMenu>
+              <button
+                type="button"
+                onClick={() => onOpenSettings('assistants')}
+                className={`${ROW} min-w-0 hover:bg-zinc-950/4 data-[state=open]:bg-zinc-950/6`}
+              >
+                <Settings className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{copy.sidebar.settings}</span>
+              </button>
+            </ContextMenu>
+            <JustoLogo className="mr-2.5 h-3.5 text-foreground/45" />
+          </div>
         </div>
       </nav>
       {sidebar.isFloating ? (
@@ -148,6 +155,22 @@ function Shortcut({children}: {children: string}) {
     <kbd className="shrink-0 font-sans text-xs text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
       {children}
     </kbd>
+  )
+}
+
+/** A new version is ready. Without this it waits until the person leaves the app. */
+function UpdateButton() {
+  const version = useAppVersion()
+  if (version?.update?.kind !== 'ready') return null
+  return (
+    <button
+      type="button"
+      onClick={app.restartToUpdate}
+      className={`${ROW} animate-rise bg-card font-medium shadow-card hover:text-foreground`}
+    >
+      <RotateCw className="size-4 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{copy.updates.restart}</span>
+    </button>
   )
 }
 

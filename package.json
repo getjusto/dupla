@@ -1,6 +1,6 @@
 {
   "name": "dupla",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "Apache-2.0",
   "repository": "https://github.com/getjusto/dupla",
@@ -15,6 +15,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
+    "release": "node scripts/release.ts",
     "ui": "vite",
     "ui:build": "tsc --noEmit && vite build",
     "types": "cargo run -q -p dupla-core --bin export-types",

@@ -646,6 +646,37 @@ pub struct AgentUpdate {
     pub is_automatic: bool,
 }
 
+/// The version of the app, and what it knows of the next one.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AppVersion {
+    pub version: String,
+    /// `None` in a copy that doesn't update itself, as the ones built from the code.
+    pub update: Option<AppUpdate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AppUpdate {
+    /// There is no newer one.
+    Current,
+    Checking,
+    Downloading {
+        version: String,
+    },
+    /// It takes the place of this one when the person leaves the app.
+    Ready {
+        version: String,
+    },
+    Failed,
+    /// The Mac doesn't let the app change where it is, as in its installer.
+    Misplaced,
+}
+
 /// The session the assistant's own program has.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(
@@ -893,5 +924,9 @@ pub enum AppEvent {
     FrameMenu {
         x: f64,
         y: f64,
+    },
+    /// What the app knows of its own next version changed.
+    AppUpdate {
+        update: AppUpdate,
     },
 }

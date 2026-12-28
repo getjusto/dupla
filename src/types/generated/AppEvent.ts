@@ -2,6 +2,7 @@
 import type { AgentKind } from "./AgentKind";
 import type { AgentSetup } from "./AgentSetup";
 import type { AgentStatus } from "./AgentStatus";
+import type { AppUpdate } from "./AppUpdate";
 import type { BrowserTab } from "./BrowserTab";
 import type { Chat } from "./Chat";
 import type { ChatItem } from "./ChatItem";
@@ -10,4 +11,4 @@ import type { PagePlace } from "./PagePlace";
 import type { TerminalOutput } from "./TerminalOutput";
 import type { Workspace } from "./Workspace";
 
-export type AppEvent = { "type": "item", item: ChatItem, } | { "type": "delta", chatId: string, itemId: string, text: string, } | { "type": "messageReturned", chatId: string, itemId: string, text: string, } | { "type": "retrying", chatId: string, isRetrying: boolean, } | { "type": "chatChanged", chat: Chat, } | { "type": "workspaceChanged", workspace: Workspace, } | { "type": "terminalOutput", chatId: string, output: TerminalOutput, } | { "type": "terminalExited", chatId: string, } | { "type": "installLink", link: InstallLink, } | { "type": "openChat", workspaceId: string, chatId: string, } | { "type": "agentSetup", agent: AgentKind, setup: AgentSetup | null, } | { "type": "agentChanged", agent: AgentKind, status: AgentStatus, } | { "type": "browserTabs", chatId: string, tabs: Array<BrowserTab>, } | { "type": "browserShown", chatId: string, tabId: string, } | { "type": "downloaded", chatId: string, name: string, path: string | null, } | { "type": "pageMenu", tabId: string, place: PagePlace, } | { "type": "frameMenu", x: number, y: number, };
+export type AppEvent = { "type": "item", item: ChatItem, } | { "type": "delta", chatId: string, itemId: string, text: string, } | { "type": "messageReturned", chatId: string, itemId: string, text: string, } | { "type": "retrying", chatId: string, isRetrying: boolean, } | { "type": "chatChanged", chat: Chat, } | { "type": "workspaceChanged", workspace: Workspace, } | { "type": "terminalOutput", chatId: string, output: TerminalOutput, } | { "type": "terminalExited", chatId: string, } | { "type": "installLink", link: InstallLink, } | { "type": "openChat", workspaceId: string, chatId: string, } | { "type": "agentSetup", agent: AgentKind, setup: AgentSetup | null, } | { "type": "agentChanged", agent: AgentKind, status: AgentStatus, } | { "type": "browserTabs", chatId: string, tabs: Array<BrowserTab>, } | { "type": "browserShown", chatId: string, tabId: string, } | { "type": "downloaded", chatId: string, name: string, path: string | null, } | { "type": "pageMenu", tabId: string, place: PagePlace, } | { "type": "frameMenu", x: number, y: number, } | { "type": "appUpdate", update: AppUpdate, };

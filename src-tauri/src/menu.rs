@@ -58,6 +58,7 @@ pub fn build(app: &AppHandle) -> Result<Menu<Wry>> {
                 true,
                 &[
                     &PredefinedMenuItem::about(app, Some("Acerca de Dupla"), Some(about))?,
+                    &item("checkUpdates", "Buscar actualizaciones…", "")?,
                     &line()?,
                     &item("settings", "Configuración…", "Cmd+,")?,
                     &line()?,

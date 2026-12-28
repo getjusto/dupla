@@ -19,6 +19,19 @@ export const copy = {
     gotIt: 'Entendido',
   },
 
+  /** The next version of the app. */
+  updates: {
+    current: 'Tienes la última versión.',
+    checking: 'Buscando actualizaciones…',
+    downloading: (version: string) => `Descargando la versión ${version}…`,
+    ready: (version: string) => `Versión ${version} lista. Se instalará al salir de Dupla.`,
+    failed: 'No se pudo buscar o instalar la versión nueva.',
+    misplaced:
+      'Para que Dupla se actualice sola, muévela a la carpeta Aplicaciones y ábrela desde ahí.',
+    check: 'Buscar actualizaciones',
+    restart: 'Reiniciar para actualizar',
+  },
+
   welcome: {
     title: 'Trabaja en tus proyectos junto a tu asistente',
     subtitle: 'Crea un proyecto local o conecta una plataforma compatible con un enlace.',

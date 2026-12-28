@@ -9,6 +9,7 @@ import type {
   AppError,
   AppEvent,
   ApprovalDecision,
+  AppVersion,
   BrowserTab,
   Chat,
   ChatItem,
@@ -57,6 +58,11 @@ export const app = {
   ready: () => invoke<void>('ready'),
   /** Puts the window away. The assistants go on. */
   closeWindow: () => invoke<void>('close_window'),
+
+  appVersion: () => invoke<AppVersion>('app_version'),
+  checkAppUpdate: () => invoke<void>('check_app_update'),
+  /** Changes to the version that is ready. Asks first if an assistant is working. */
+  restartToUpdate: () => invoke<void>('restart_to_update'),
 
   workspaces: () => invoke<Workspace[]>('workspaces'),
   openWorkspace: (id: string) => invoke<Workspace>('open_workspace', {id}),

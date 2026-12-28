@@ -9,6 +9,7 @@ import {useCoverBrowser} from '../panel/coverBrowser.ts'
 import {ProjectLogo} from '../projects/ProjectLogo.tsx'
 import type {Workspace} from '../types/index.ts'
 import {AgentSettings} from './AgentSettings.tsx'
+import {AppVersion} from './AppVersion.tsx'
 import {DeletedChats} from './DeletedChats.tsx'
 import {Instructions} from './Instructions.tsx'
 import {ProjectSettings} from './ProjectSettings.tsx'
@@ -62,6 +63,9 @@ export function SettingsDialog({
                   {tab('deleted', <Trash2 className="size-4" />)}
                 </>
               ) : null}
+            </div>
+            <div className="mt-auto">
+              <AppVersion />
             </div>
           </div>
           <div role="tabpanel" className="flex min-w-0 flex-1 flex-col overflow-y-auto">
