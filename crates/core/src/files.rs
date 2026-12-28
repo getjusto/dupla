@@ -129,11 +129,6 @@ impl ChatDir {
         self.0.join("tmp")
     }
 
-    /// The files of the feedback that the person hasn't answered.
-    pub fn feedback(&self) -> Result<PathBuf> {
-        private_dir(self.0.join("feedback"))
-    }
-
     /// The MCP servers, for Claude Code.
     pub fn servers_file(&self) -> PathBuf {
         self.0.join("mcp.json")

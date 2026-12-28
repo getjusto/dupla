@@ -295,8 +295,6 @@ pub fn run() {
             commands::create_folder,
             commands::create_local_project,
             commands::decide,
-            commands::decline_feedback,
-            commands::send_feedback,
             commands::delete_chat,
             commands::delete_files,
             commands::deleted_chats,

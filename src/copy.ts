@@ -454,25 +454,6 @@ export const copy = {
     },
   },
 
-  /** What the assistant proposes to tell the makers of the app. */
-  feedback: {
-    title: 'Comentario para Justo sobre Dupla',
-    hint: 'Lo escribió el asistente y no se envía nada hasta que lo aceptes.',
-    categories: {
-      missing_capability: 'Falta una función',
-      bug: 'Error',
-      confusing: 'Confuso',
-      performance: 'Lentitud',
-      other: 'Otro',
-    },
-    task: 'Qué intentabas hacer',
-    alsoSent: 'También se envía',
-    send: 'Enviar',
-    decline: 'No enviar',
-    sending: 'Enviando…',
-    sent: 'Enviado a Justo. Gracias por compartirlo.',
-  },
-
   /** What a tool receives, in words. */
   values: {
     emptyValue: 'Sin valor',
@@ -679,7 +660,6 @@ export const copy = {
     copyAnswer: 'Copiar respuesta',
     answerName: (chat: string) => `Respuesta - ${chat}`,
     saveInFiles: 'Guardar en Archivos',
-    copyFeedback: 'Copiar comentario',
     copyChat: 'Copiar todo el chat',
     /** Who says each thing in a chat that is copied. */
     you: 'Tú',
@@ -863,8 +843,6 @@ export const copy = {
       'No se pudo instalar el programa. Revisa tu conexión a internet e inténtalo de nuevo.',
     invalidFolder: 'No se pudo crear la carpeta del proyecto. Revisa el espacio de tu disco.',
     fileTooLarge: 'El archivo es muy grande para verlo aquí. Ábrelo desde Finder.',
-    feedbackFailed:
-      'No se pudo enviar el comentario. Revisa tu conexión a internet e inténtalo de nuevo.',
     attachmentFailed:
       'No se pudo agregar el archivo. Revisa que se pueda abrir y que haya espacio en tu Mac.',
     nameTaken: 'Ese nombre ya está en uso. Elige otro.',

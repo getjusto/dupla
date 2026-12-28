@@ -279,7 +279,6 @@ pub enum ItemContent {
     },
     Approval(Approval),
     Question(Question),
-    Feedback(Feedback),
     /// The assistant finished with a message.
     TurnDone {
         #[ts(type = "number")]
@@ -400,55 +399,6 @@ pub enum ApprovalDecision {
     Approve,
     ApproveInSession,
     Decline,
-}
-
-/// What the assistant proposes to tell the makers of the app. It has everything that is sent.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct Feedback {
-    pub category: FeedbackCategory,
-    pub text: String,
-    /// What the person was trying to do.
-    pub task: Option<String>,
-    pub files: Vec<FeedbackFile>,
-    /// The size of its files together. `None` without files.
-    #[ts(type = "number | null")]
-    pub zip_bytes: Option<u64>,
-    pub app_version: String,
-    pub system: String,
-    pub assistant: AgentKind,
-    pub model: Option<String>,
-    /// The address of the project's file. A local project has none.
-    pub project: Option<String>,
-    pub status: FeedbackStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct FeedbackFile {
-    /// Relative to the workspace folder.
-    pub path: String,
-    #[ts(type = "number")]
-    pub size: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-pub enum FeedbackCategory {
-    MissingCapability,
-    Bug,
-    Confusing,
-    Performance,
-    Other,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum FeedbackStatus {
-    /// Nobody waits for the person: the assistant goes on.
-    Offered,
-    Sent,
-    Declined,
 }
 
 /// Questions of the assistant, answered together.

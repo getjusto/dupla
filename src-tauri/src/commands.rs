@@ -304,18 +304,6 @@ pub async fn answer(
     app.answer(&item_id, answers).await
 }
 
-// Feedback for the makers of the app.
-
-#[tauri::command]
-pub async fn send_feedback(app: App<'_>, item_id: String) -> Result<()> {
-    app.send_feedback(&item_id).await
-}
-
-#[tauri::command]
-pub fn decline_feedback(app: App<'_>, item_id: String) -> Result<()> {
-    app.decline_feedback(&item_id)
-}
-
 // Attachments.
 
 #[tauri::command]

@@ -42,8 +42,6 @@ pub enum ErrorCode {
     /// The automatic review blocked several actions in a row, and the assistant gave up.
     ReviewBlocked,
     TurnInProgress,
-    /// What the person accepted to send to the makers of the app didn't get there.
-    FeedbackFailed,
 }
 
 #[derive(Debug, Clone, Serialize, TS, thiserror::Error)]

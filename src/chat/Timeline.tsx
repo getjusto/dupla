@@ -28,7 +28,6 @@ import type {ChatItem} from '../types/index.ts'
 import {ApprovalCard} from './ApprovalCard.tsx'
 import {ChatContext} from './chatContext.ts'
 import {conversationText} from './conversation.ts'
-import {FeedbackCard} from './FeedbackCard.tsx'
 import {LiveFiles} from './LiveFiles.tsx'
 import {MadeFiles} from './MadeFiles.tsx'
 import {Markdown} from './Markdown.tsx'
@@ -447,8 +446,6 @@ function ShownItem({
       return <ViewCard id={id} view={content.view} />
     case 'approval':
       return <ApprovalCard itemId={id} approval={content} />
-    case 'feedback':
-      return <FeedbackCard itemId={id} feedback={content} />
     case 'error':
       return <TurnError error={content.error} message={message} ways={ways} />
     // The question is on top of the message box.

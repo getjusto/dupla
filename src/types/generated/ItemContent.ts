@@ -2,7 +2,6 @@
 import type { Activity } from "./Activity";
 import type { ActivityStatus } from "./ActivityStatus";
 import type { Approval } from "./Approval";
-import type { Feedback } from "./Feedback";
 import type { Question } from "./Question";
 import type { StoredError } from "./StoredError";
 import type { View } from "./View";
@@ -11,7 +10,7 @@ export type ItemContent = { "type": "user", text: string, } | { "type": "assista
 /**
  * The end of what a command printed, or why it failed.
  */
-output: string | null, } | { "type": "view", view: View, } | { "type": "approval" } & Approval | { "type": "question" } & Question | { "type": "feedback" } & Feedback | { "type": "turnDone", milliseconds: number, wasStopped: boolean, 
+output: string | null, } | { "type": "view", view: View, } | { "type": "approval" } & Approval | { "type": "question" } & Question | { "type": "turnDone", milliseconds: number, wasStopped: boolean, 
 /**
  * The app closed in the middle.
  */

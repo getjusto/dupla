@@ -1,6 +1,5 @@
-//! The local MCP server with the app's own tools: showing something beside the chat, using the
-//! browser there and proposing feedback. Each run of an assistant has its own access, for its chat
-//! only.
+//! The local MCP server with the app's own tools: showing something beside the chat and using
+//! the browser there. Each run of an assistant has its own access, for its chat only.
 
 use std::collections::HashSet;
 use std::path::Path as FilePath;
@@ -22,7 +21,6 @@ use crate::app_tools::{self, AppTool};
 use crate::browser_tools;
 use crate::core::Core;
 use crate::error::{AppError, Result};
-use crate::feedback;
 use crate::model::{ActivityStatus, ChatItem, ItemContent};
 
 /// The MCP name of the server.
@@ -222,18 +220,14 @@ async fn run_app_tool(
         .workspace(&session.workspace_id)
         .map_err(app_failed)?;
     let folder = FilePath::new(&workspace.folder);
-    let request = match tool {
+    let tool = match tool {
         AppTool::View(request) => {
             let view = request.view(folder)?;
             core.add_item(&session.chat_id, ItemContent::View { view })
                 .map_err(app_failed)?;
             return Ok(vec![text("Shown")]);
         }
-        AppTool::Feedback(input) => {
-            feedback::propose(core, &session.chat_id, &workspace, input).await?;
-            return Ok(vec![text(feedback::SHOWN)]);
-        }
-        AppTool::Browser(request) => request,
+        tool => tool,
     };
     let content = |status, output| ItemContent::Activity {
         activity: app_tools::activity(name, arguments),
@@ -243,8 +237,13 @@ async fn run_app_tool(
     let item = core
         .add_item(&session.chat_id, content(ActivityStatus::Running, None))
         .map_err(app_failed)?;
-    let browser = core.host.browser();
-    let result = browser_tools::run(&*browser, &session.chat_id, folder, request).await;
+    let result = match tool {
+        AppTool::Browser(request) => {
+            let browser = core.host.browser();
+            browser_tools::run(&*browser, &session.chat_id, folder, request).await
+        }
+        AppTool::View(_) => Ok(Vec::new()),
+    };
     let (status, output) = match &result {
         Ok(_) => (ActivityStatus::Completed, None),
         Err(reason) => (ActivityStatus::Failed, Some(reason.clone())),
