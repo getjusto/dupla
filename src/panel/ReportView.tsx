@@ -10,7 +10,15 @@ import {DataTable} from './tables.tsx'
 
 type Report = Extract<View, {kind: 'report'}>
 
-export function ReportView({metrics, chart, table}: Report) {
+export function ReportView({
+  metrics,
+  chart,
+  table,
+  limit,
+}: Pick<Report, 'metrics' | 'chart' | 'table'> & {
+  /** Draws only the first rows of its table. */
+  limit?: number | undefined
+}) {
   return (
     <div className="flex flex-col gap-8">
       {metrics.length ? (
@@ -43,7 +51,7 @@ export function ReportView({metrics, chart, table}: Report) {
         </dl>
       ) : null}
       {chart ? <ChartFigure chart={chart} /> : null}
-      {table ? <DataTable {...table} /> : null}
+      {table ? <DataTable {...table} limit={limit} /> : null}
     </div>
   )
 }

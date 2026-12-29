@@ -189,8 +189,8 @@ export function applyToPanels(event: AppEvent) {
     change(event.chatId, () => ({isOpen: true, active: event.tabId}))
   } else if (event.type === 'item' && event.item.content.type === 'view') {
     const {view} = event.item.content
-    // The app opens the pages by itself.
-    if (view.kind !== 'website') panel.openView(event.item.chatId, event.item.id, view)
+    // The app opens the pages by itself, and the rest is read in the chat.
+    if (view.kind === 'file') panel.openView(event.item.chatId, event.item.id, view)
   }
 }
 

@@ -16,6 +16,7 @@ import {panel} from '../lib/panelStore.ts'
 import {parentOf, referenceTo} from '../lib/references.ts'
 import {isResult} from '../lib/results.ts'
 import {seeResults, useUnseenResults} from '../lib/resultsStore.ts'
+import {hasShortcutKey} from '../lib/system.ts'
 import {useThumbnail} from '../lib/thumbnails.ts'
 import {AskAboutContext, shortText} from '../menus/askAbout.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
@@ -222,7 +223,8 @@ export function FileView({
           ref={frame}
           tabIndex={-1}
           onKeyDown={event => {
-            if (event.target instanceof HTMLInputElement || event.metaKey || event.altKey) return
+            if (event.target instanceof HTMLInputElement || hasShortcutKey(event) || event.altKey)
+              return
             step(event.key)
           }}
           className="flex min-h-0 min-w-0 flex-1 flex-col outline-none"

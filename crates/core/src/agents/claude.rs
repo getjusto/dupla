@@ -37,9 +37,24 @@ use crate::model::{
 };
 use crate::pictures;
 use crate::programs::ProjectProgram;
+use crate::system::{self, TEMPORARY_VARIABLES};
 
 /// Commands, files, the web and questions.
-const TOOLS: &str = "Bash,Read,Edit,Write,Glob,Grep,WebSearch,WebFetch,AskUserQuestion";
+const TOOLS: [&str; 9] = [
+    SHELL_TOOL,
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    QUESTION_TOOL,
+];
+/// Its terminal. Windows always has PowerShell, and Bash only with a program that few people have.
+const SHELL_TOOL: &str = if cfg!(windows) { "PowerShell" } else { "Bash" };
+/// Without it, Claude Code looks for Bash first.
+const POWERSHELL_VARIABLE: &str = "CLAUDE_CODE_USE_POWERSHELL_TOOL";
 /// The folder it uses instead of the default one. With the default one it can't be set: Claude
 /// Code would look for the session of another folder.
 const FOLDER_VARIABLE: &str = "CLAUDE_CONFIG_DIR";
@@ -70,8 +85,9 @@ const OWN_DATA: [&str; 6] = [
 /// it leaves open is asked.
 const PERMISSION_MODE: &str = "auto";
 
-/// Stands in for the browser when Claude Code signs in, and keeps the page it wanted to open.
-const BROWSER: &str = "#!/bin/sh\nprintf '%s' \"$1\" > \"$0.new\" && mv \"$0.new\" \"$0.page\"\n";
+/// The file where the program that stands in for the browser, when Claude Code signs in, leaves the
+/// address it wanted to open.
+const SIGN_IN_PAGE: &str = "page";
 const PAGE_CHECK: Duration = Duration::from_millis(100);
 
 #[derive(Debug)]
@@ -108,6 +124,7 @@ impl Claude<'_> {
         on_event: &mut (dyn FnMut(AgentEvent) + Send),
     ) -> Result<Outcome> {
         let servers = write_servers(&turn.chat_dir, &turn.access, &turn.mcp_servers)?;
+        let instructions = write_instructions(&turn.chat_dir, &turn.instructions.text())?;
         let mut command = self.command();
         command
             .args(["--include-partial-messages", "--replay-user-messages"])
@@ -115,17 +132,22 @@ impl Claude<'_> {
             .args(["--setting-sources", "", "--strict-mcp-config"])
             .args(["--permission-mode", PERMISSION_MODE])
             .args(["--permission-prompt-tool", "stdio"])
-            .args(["--tools", TOOLS, "--disallowedTools", PROTECTED])
+            .args(["--tools", &TOOLS.join(",")])
+            .args(["--disallowedTools", PROTECTED])
             .arg("--mcp-config")
             .arg(servers)
             .arg("--settings")
             .arg(settings_of(turn).to_string())
             .arg("--add-dir")
             .arg(turn.chat_dir.guides())
-            .arg("--append-system-prompt")
-            .arg(turn.instructions.text())
+            .arg("--append-system-prompt-file")
+            .arg(instructions)
             .current_dir(&turn.folder)
-            .env("TMPDIR", turn.chat_dir.temporary())
+            .envs(
+                TEMPORARY_VARIABLES
+                    .iter()
+                    .map(|name| (name, turn.chat_dir.temporary())),
+            )
             .env(GATEWAY_TOKEN_VARIABLE, &turn.access.token);
         for (index, server) in turn.mcp_servers.iter().enumerate() {
             command.envs(mcp::env_for(index, server).env);
@@ -227,7 +249,7 @@ impl Claude<'_> {
         let mut command = self.program();
         command
             .args(["auth", "login", "--claudeai"])
-            .env("BROWSER", browser.program());
+            .env("BROWSER", &browser.program);
         let mut sign_in = std::pin::pin!(process::run(command));
         let failed = |error: AppError| AppError::new(ErrorCode::SignInFailed, error.detail);
         tokio::select! {
@@ -257,6 +279,9 @@ impl Claude<'_> {
             // The person's connectors in claude.ai aren't in any configuration.
             .env(ACCOUNT_SERVERS_VARIABLE, "false")
             .envs(self.connection());
+        if cfg!(windows) {
+            command.env(POWERSHELL_VARIABLE, "1");
+        }
         if let Some(url) = dev::setting(dev::ANTHROPIC_API_URL) {
             command.env(BASE_URL_VARIABLE, url);
         }
@@ -265,26 +290,23 @@ impl Claude<'_> {
 }
 
 /// A program that Claude Code runs as the browser. It is deleted when this is dropped.
-struct CapturedBrowser(PathBuf);
+struct CapturedBrowser {
+    folder: PathBuf,
+    program: PathBuf,
+}
 
 impl CapturedBrowser {
     fn new() -> Result<Self> {
-        use std::os::unix::fs::PermissionsExt as _;
-        let browser = Self(std::env::temp_dir().join(format!("dupla-{}", Uuid::new_v4())));
-        files::create_private_dir(&browser.0)?;
-        std::fs::write(browser.program(), BROWSER)?;
-        std::fs::set_permissions(browser.program(), std::fs::Permissions::from_mode(0o700))?;
-        Ok(browser)
-    }
-
-    fn program(&self) -> PathBuf {
-        self.0.join("browser")
+        let folder = std::env::temp_dir().join(format!("dupla-{}", Uuid::new_v4()));
+        files::create_private_dir(&folder)?;
+        let program = system::write_browser(&folder, SIGN_IN_PAGE)?;
+        Ok(Self { folder, program })
     }
 
     /// Waits for the page.
     async fn page(&self) -> String {
         loop {
-            if let Ok(page) = std::fs::read_to_string(self.0.join("browser.page")) {
+            if let Ok(page) = std::fs::read_to_string(self.folder.join(SIGN_IN_PAGE)) {
                 return page;
             }
             tokio::time::sleep(PAGE_CHECK).await;
@@ -294,7 +316,7 @@ impl CapturedBrowser {
 
 impl Drop for CapturedBrowser {
     fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+        if let Err(error) = std::fs::remove_dir_all(&self.folder) {
             tracing::warn!(%error, "Could not delete the folder of a sign-in");
         }
     }
@@ -308,23 +330,30 @@ fn initialize() -> Value {
     })
 }
 
+/// Asks it to leave what it is doing.
+fn interruption() -> Value {
+    json!({
+        "type": "control_request",
+        "request_id": "interrupt",
+        "request": {"subtype": "interrupt"},
+    })
+}
+
 /// A model as Claude Code lists it. Its «default» repeats another one of the list.
 fn model(model: &Value) -> Option<AgentModel> {
     let id = model["value"].as_str().filter(|id| *id != "default")?;
-    // «Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok»
-    let mut parts = model["description"]
-        .as_str()
-        .unwrap_or_default()
-        .split(" · ");
-    let name = parts
-        .next()
-        .filter(|name| !name.is_empty())
-        .or_else(|| model["displayName"].as_str())
-        .unwrap_or(id);
+    // With an API key, «Opus 5.6 · For complex work and everyday tasks · $4/$20 per Mtok». With a
+    // subscription only what is in the middle, and the name is apart.
+    let text = model["description"].as_str().unwrap_or_default();
+    let mut parts = text.split(" · ");
+    let (name, description) = match (parts.next(), parts.next()) {
+        (Some(name), Some(description)) => (name, description),
+        _ => (model["displayName"].as_str().unwrap_or(id), text),
+    };
     Some(AgentModel {
         id: id.to_string(),
         name: name.to_string(),
-        description: parts.next().map(String::from),
+        description: Some(description.to_string()).filter(|text| !text.is_empty()),
         efforts: model["supportedEffortLevels"]
             .as_array()
             .into_iter()
@@ -376,6 +405,10 @@ impl Work {
                 input = inbox.next() => {
                     match input {
                         Input::Stop => {
+                            // The signal of Ctrl+C only reaches it in the other systems.
+                            if cfg!(windows) {
+                                process.send(&interruption()).await?;
+                            }
                             process.interrupt().await;
                             return Ok(Outcome::Stopped);
                         }
@@ -480,7 +513,7 @@ fn ask(request: &Value) -> Option<Request> {
     let kind = match name {
         "Edit" | "Write" => ApprovalKind::FileChange,
         "Read" | "Glob" | "Grep" => ApprovalKind::FileRead,
-        "Bash" => ApprovalKind::Command,
+        "Bash" | "PowerShell" => ApprovalKind::Command,
         _ => ApprovalKind::Permission,
     };
     Some(Request::Approval(Approval {
@@ -705,7 +738,7 @@ impl Reader {
                 }
                 let input = |name: &str| block["input"][name].as_str().map(String::from);
                 let activity = match name {
-                    "Bash" => {
+                    "Bash" | "PowerShell" => {
                         self.commands.insert(id.clone());
                         Activity::Command {
                             command: input("command")?,
@@ -890,6 +923,9 @@ pub fn terminal_command(session: &TerminalSession<'_>) -> Result<CommandBuilder>
     }
     // Only what is in this project: something else's would let the assistant mix them up.
     command.env(ACCOUNT_SERVERS_VARIABLE, "false");
+    if cfg!(windows) {
+        command.env(POWERSHELL_VARIABLE, "1");
+    }
     command.arg("--strict-mcp-config");
     command.arg("--mcp-config");
     command.arg(write_servers(chat_dir, access, mcp_servers)?);
@@ -898,8 +934,8 @@ pub fn terminal_command(session: &TerminalSession<'_>) -> Result<CommandBuilder>
     command.args(unreviewed(access, tool, mcp_servers));
     command.arg("--add-dir");
     command.arg(chat_dir.guides());
-    command.arg("--append-system-prompt");
-    command.arg(instructions);
+    command.arg("--append-system-prompt-file");
+    command.arg(write_instructions(chat_dir, instructions)?);
     command.arg(if is_new { "--session-id" } else { "--resume" });
     command.arg(session_id);
     Ok(command)
@@ -922,7 +958,7 @@ fn unreviewed(
     });
     let commands = program.into_iter().flat_map(|program| {
         let rules = program.unreviewed.iter();
-        rules.map(|rule| format!("Bash({} {} *)", program.command, rule.join(" ")))
+        rules.map(|rule| format!("{SHELL_TOOL}({} {} *)", program.command, rule.join(" ")))
     });
     tools.chain(mcp_tools).chain(commands).collect()
 }
@@ -930,8 +966,27 @@ fn unreviewed(
 /// What the chats add to Claude Code's settings. The app's own data has the sessions and the
 /// chats of every project.
 fn settings_of(turn: &Turn) -> Value {
-    let own = OWN_DATA.map(|path| format!("Read(/{}/{path})", turn.data.display()));
+    let data = rule_path(&turn.data);
+    let own = OWN_DATA.map(|path| format!("Read(/{data}/{path})"));
     json!({"permissions": {"deny": own}})
+}
+
+/// A path as Claude Code writes it in its rules: `C:\\Users` is `/c/Users`.
+fn rule_path(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    match path.split_once(":/") {
+        Some((disk, inside)) if cfg!(windows) => {
+            format!("/{}/{inside}", disk.to_ascii_lowercase())
+        }
+        _ => path,
+    }
+}
+
+/// Leaves the app's instructions in a file: Windows doesn't start a program with so much text.
+fn write_instructions(chat_dir: &ChatDir, text: &str) -> Result<PathBuf> {
+    let path = chat_dir.instructions_file();
+    files::write_private(&path, text.as_bytes())?;
+    Ok(path)
 }
 
 /// The text of a tool's result.

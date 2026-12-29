@@ -1,8 +1,8 @@
 //! The assistants' programs on this computer: finding them, and installing the version their
 //! makers publish.
 
+use std::env::consts::EXE_SUFFIX;
 use std::ffi::OsString;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, SystemTime};
@@ -13,6 +13,14 @@ use tokio::process::Command;
 use super::process;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::http;
+use crate::system;
+
+#[cfg(target_os = "macos")]
+#[path = "install_mac.rs"]
+mod here;
+#[cfg(windows)]
+#[path = "install_windows.rs"]
+mod here;
 
 type Version = (u32, u32, u32);
 
@@ -41,16 +49,33 @@ pub struct Published {
 pub const CODEX: Published = Published {
     command: "codex",
     oldest: (0, 179, 0),
-    installer: "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh",
-    installed_in: "/packages/standalone/releases/",
+    installer: if cfg!(windows) {
+        "$env:CODEX_NON_INTERACTIVE = 1; irm https://chatgpt.com/codex/install.ps1 | iex"
+    } else {
+        "curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh"
+    },
+    installed_in: if cfg!(windows) {
+        r"\packages\standalone\releases\"
+    } else {
+        "/packages/standalone/releases/"
+    },
     release: "https://releases.openai.com/codex/channels/latest",
 };
 
 pub const CLAUDE: Published = Published {
     command: "claude",
     oldest: (2, 1, 357),
-    installer: "curl -fsSL https://claude.ai/install.sh | bash",
-    installed_in: "/claude/versions/",
+    installer: if cfg!(windows) {
+        "irm https://claude.ai/install.ps1 | iex"
+    } else {
+        "curl -fsSL https://claude.ai/install.sh | bash"
+    },
+    installed_in: if cfg!(windows) {
+        // There it leaves a copy instead of a link to the version.
+        r"\.local\bin\claude.exe"
+    } else {
+        "/claude/versions/"
+    },
     release: "https://downloads.claude.ai/claude-code-releases/latest",
 };
 
@@ -116,7 +141,7 @@ impl Program {
     /// only gets the system's.
     pub fn search_path(&self) -> OsString {
         let folders = std::iter::once(self.folder().to_path_buf()).chain(usual_folders());
-        std::env::join_paths(folders).unwrap_or_else(|_| "/usr/bin:/bin".into())
+        std::env::join_paths(folders).unwrap_or_else(|_| system::system_path())
     }
 }
 
@@ -152,11 +177,7 @@ pub async fn release(client: &reqwest::Client, published: Published) -> Result<R
 
 /// Runs the maker's installer, and checks that the program is there and starts.
 pub async fn install(published: Published) -> Result<Program> {
-    // The person's own search path: the installer adds its folder to it when it is missing.
-    let mut command = process::clean_command("/bin/zsh", "/usr/bin:/bin:/usr/sbin:/sbin".as_ref());
-    // Without `pipefail`, a download that fails is an installer that did nothing and went well.
-    let script = format!("set -o pipefail; {}", published.installer);
-    command.args(["-lc", &script]);
+    let command = here::installer(published.installer);
     let installed = async {
         process::run(command).await?;
         require(published).await
@@ -169,60 +190,27 @@ pub async fn install(published: Published) -> Result<Program> {
 pub async fn find(published: Published) -> Option<Program> {
     let mut found = usual_folders()
         .into_iter()
-        .map(|folder| folder.join(published.command))
-        .find(|path| is_executable(path));
+        .find_map(|folder| here::program_in(&folder, published.command));
     if found.is_none() {
-        found = ask_shell(published.command).await;
+        found = here::look_elsewhere(published.command).await;
     }
-    let path = native_program(&found?.canonicalize().ok()?, published.command);
+    let path = native_program(&system::real_path(found?).ok()?, published.command);
     let mut program = Program {
         path,
         version: None,
     };
     let mut command = Command::new(&program.path);
+    system::without_window(&mut command);
     command.arg("--version").env("PATH", program.search_path());
     program.version = parse_version(&output(command).await?);
     Some(program)
 }
 
 fn usual_folders() -> Vec<PathBuf> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    let in_home = [
-        ".local/bin",
-        ".claude/local",
-        ".codex/bin",
-        ".bun/bin",
-        ".npm-global/bin",
-        ".volta/bin",
-    ];
-    in_home
-        .iter()
-        .map(|folder| home.join(folder))
-        .chain(
-            [
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-                "/usr/bin",
-                "/bin",
-                "/usr/sbin",
-                "/sbin",
-            ]
-            .map(PathBuf::from),
-        )
+    here::usual_folders()
+        .into_iter()
+        .chain(system::system_folders())
         .collect()
-}
-
-/// Where the person's own shell finds `command`: covers version managers such as nvm.
-async fn ask_shell(command: &str) -> Option<PathBuf> {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/zsh".into());
-    let mut ask = Command::new(shell);
-    ask.args(["-lic", &format!("command -v {command}")]);
-    let answer = output(ask).await?;
-    // The shell's own start-up messages may come first.
-    let path = PathBuf::from(answer.lines().last()?.trim());
-    (path.is_absolute() && is_executable(&path)).then_some(path)
 }
 
 async fn output(mut command: Command) -> Option<String> {
@@ -241,45 +229,27 @@ async fn output(mut command: Command) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn is_executable(path: &Path) -> bool {
-    path.metadata()
-        .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-}
-
 /// npm installs a script that starts the real program, kept in a neighbouring package.
 fn native_program(path: &Path, command: &str) -> PathBuf {
-    let is_script = std::fs::File::open(path).is_ok_and(|mut file| {
-        let mut start = [0_u8; 2];
-        std::io::Read::read_exact(&mut file, &mut start).is_ok() && &start == b"#!"
-    });
-    if !is_script {
+    let Some(roots) = here::packages_of(path) else {
         return path.to_path_buf();
-    }
-    // …/node_modules/@openai/codex/bin/codex.js → …/node_modules/@openai
-    let package = path.parent().and_then(Path::parent);
-    let scope = package.and_then(Path::parent);
-    [package, scope]
-        .into_iter()
-        .flatten()
+    };
+    roots
+        .iter()
         .find_map(|root| find_binary(root, command, 7))
         .unwrap_or_else(|| path.to_path_buf())
 }
 
 fn find_binary(folder: &Path, command: &str, depth: usize) -> Option<PathBuf> {
-    /// First bytes of a 64-bit program, and of one for several processors.
-    const MACH_O: [[u8; 4]; 2] = [[0xcf, 0xfa, 0xed, 0xfe], [0xca, 0xfe, 0xba, 0xbe]];
     let entries: Vec<PathBuf> = std::fs::read_dir(folder)
         .ok()?
         .flatten()
         .map(|entry| entry.path())
         .collect();
     let is_program = |path: &&PathBuf| {
-        path.file_name().is_some_and(|name| name == command)
-            && is_executable(path)
-            && std::fs::File::open(path).is_ok_and(|mut file| {
-                let mut start = [0_u8; 4];
-                std::io::Read::read_exact(&mut file, &mut start).is_ok() && MACH_O.contains(&start)
-            })
+        path.file_name()
+            .is_some_and(|name| *name == *format!("{command}{EXE_SUFFIX}"))
+            && here::is_native(path)
     };
     entries.iter().find(is_program).cloned().or_else(|| {
         let folders = entries

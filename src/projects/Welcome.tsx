@@ -7,6 +7,7 @@ import {JustoLogo} from '../components/JustoLogo.tsx'
 import {copy} from '../copy.ts'
 import {app} from '../lib/app.ts'
 import {useApp} from '../lib/appState.ts'
+import {isWindows} from '../lib/system.ts'
 import {useAction} from '../lib/useAction.ts'
 import type {InstallLink} from '../types/index.ts'
 
@@ -54,7 +55,10 @@ export function Welcome({
 
   return (
     <main className="flex h-full flex-col">
-      <div data-tauri-drag-region className="flex h-16 shrink-0 items-center pl-22">
+      <div
+        data-tauri-drag-region
+        className={`flex shrink-0 items-center ${isWindows ? 'h-10 pl-2' : 'h-16 pl-22'}`}
+      >
         {onBack ? (
           <IconButton label={copy.common.back} onClick={onBack}>
             <ArrowLeft className="size-4" />

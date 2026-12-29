@@ -24,6 +24,7 @@ use crate::model::{
 use crate::programs::{self, ProjectProgram};
 use crate::project_file::{self, Cli, ProjectFile, Read};
 use crate::store::{ProjectRecord, new_id, now_ms};
+use crate::system::{self, NewPicture, PictureFormat};
 use crate::{files, http};
 
 /// How often the app looks for changes in each project.
@@ -38,7 +39,7 @@ const COMMAND_TIMEOUT: Duration = Duration::from_secs(60);
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_LOGO_BYTES: usize = 5 * 1024 * 1024;
 /// Side of the largest logo in the interface, at twice its size.
-const LOGO_PIXELS: &str = "192";
+const LOGO_PIXELS: u32 = 192;
 
 #[derive(Debug, Default)]
 pub struct Projects {
@@ -591,13 +592,14 @@ async fn read_logo(core: &Core, url: &Url) -> Result<String> {
     Ok(format!("data:image/png;base64,{}", STANDARD.encode(small?)))
 }
 
-/// `image` as a small PNG, with the tool of macOS.
+/// `image` as a small PNG.
 async fn shrink(folder: &Path, image: &[u8]) -> Result<Vec<u8>> {
     let (large, small) = (folder.join("logo"), folder.join("logo.png"));
     std::fs::write(&large, image)?;
-    let mut command = process::clean_command("/usr/bin/sips", "/usr/bin:/bin".as_ref());
-    command.args(["-s", "format", "png", "-Z", LOGO_PIXELS]);
-    command.arg(&large).arg("--out").arg(&small);
-    process::run(command).await?;
+    let new = NewPicture {
+        format: PictureFormat::Png,
+        longest_side: Some(LOGO_PIXELS),
+    };
+    system::make_picture(&large, &small, new).await?;
     Ok(std::fs::read(&small)?)
 }

@@ -3,20 +3,18 @@
 //! no space until one of the two changes.
 
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::fs::{File, Metadata};
 use std::io::ErrorKind;
-use std::os::fd::AsRawFd as _;
-use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use sha2::{Digest as _, Sha256};
 
 use crate::error::{AppError, ErrorCode, Result};
-use crate::files;
+use crate::files::{self, MAX_LISTED_FILES};
 use crate::model::FileVersion;
 use crate::store::now_ms;
+use crate::system;
 
 /// The last ones of each file.
 const MAX_VERSIONS: usize = 30;
@@ -31,6 +29,19 @@ const GONE_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
 /// The results of a moment, by their path, with the version of each one.
 pub type Snapshot = HashMap<String, String>;
+
+/// The results of `after` that are new or changed since `before`, the last one first. By what is in
+/// them: Windows also dates a file when only its permissions change, as Codex does.
+pub fn changed(before: &Snapshot, after: &Snapshot) -> Vec<String> {
+    let mut changed: Vec<_> = after
+        .iter()
+        .filter(|(path, id)| before.get(*path) != Some(id))
+        .map(|(path, id)| (parts_of(id).map(|(saved_at, _)| saved_at), path))
+        .collect();
+    changed.sort_by_key(|(saved_at, path)| (std::cmp::Reverse(*saved_at), *path));
+    changed.truncate(MAX_LISTED_FILES);
+    changed.into_iter().map(|(_, path)| path.clone()).collect()
+}
 
 /// The versions of the results of a workspace.
 #[derive(Debug, Clone)]
@@ -305,14 +316,9 @@ fn parts_of(id: &str) -> Option<(i64, u64)> {
 
 /// Copies an open file to `target`, which can't exist.
 fn clone(source: &File, target: &Path) -> Result<()> {
-    let name = CString::new(target.as_os_str().as_bytes()).map_err(AppError::internal)?;
-    // SAFETY: the file is open and the name ends in zero, both until it answers.
-    let answer =
-        unsafe { libc::fclonefileat(source.as_raw_fd(), libc::AT_FDCWD, name.as_ptr(), 0) };
-    if answer == 0 {
+    let Err(error) = system::clone_file(source, target) else {
         return Ok(());
-    }
-    let error = std::io::Error::last_os_error();
+    };
     let metadata = source.metadata()?;
     if error.kind() == ErrorKind::AlreadyExists || metadata.len() > MAX_COPIED_BYTES {
         return Err(error.into());

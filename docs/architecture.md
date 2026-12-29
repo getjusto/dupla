@@ -24,11 +24,26 @@ A workspace can be created locally (offline, with optional browser URLs and note
 
 What the app keeps of a project is in `projects/<id>` of its data: `work` (its files), `versions` (what its files were before), `home` (the session, `{home}` in the file), `bin` (the program by its name), `program.sb` (what it can do) and `codex` (the history of its chats).
 
-`bin` goes first in the `PATH` of the assistants and of the terminal, and the variables of the file are in both. The program in `bin` is a short script that runs the real one in a sandbox of macOS, with nothing of the environment but what it needs. So it works the same for an assistant, for a script of the person's or for the app.
+`bin` goes first in the `PATH` of the assistants and of the terminal, and the variables of the file are in both. The program in `bin` is a launcher that runs the real one closed in its project ([how](#the-program-of-a-project)), with nothing of the environment but what it needs. So it works the same for an assistant, for a script of the person's or for the app.
+
+## The program of a project
+
+It is chosen by whoever writes the project file, so it reads and writes only in `work` and in `home`, and reaches the internet. `crates/core/src/enclosure` does it in each system.
+
+**In a Mac** the launcher is a script that calls `sandbox-exec` with the rules of `program.sb`.
+
+**In Windows** the program runs in an AppContainer, where Windows runs the apps of its store. Everything starts closed: `enclosure/windows.rs` gives the container of each project its two folders, and the packages and Node to read. It asks for no administrator. The account of the person has to know the container before it starts anything: it is made with the launcher, and deleted with the project. It is a strict one (LPAC), without what Windows opens to every app of its store. The launcher is a copy of `crates/launcher` with the name of the command, which reads what to run from the `.json` beside it. Some things need help there:
+
+- Node can't start other programs and talk to them, because of the name of its pipes. `crates/node-pipes` changes that name in the memory of Node, and nothing on the disk. It can go once Node has `libuv` 1.53.
+- Node looks for where a file really is from the start of the disk, which is closed. `launcher/node/preload.cjs`, the first thing that Node loads, takes the path as it is.
+- Nobody outside a container can connect to it, and it can't connect to other programs of the computer. The same file asks the launcher, which is outside, to listen or to connect in its place (`bridge.rs`). `justoadmin dev` needs it to show a page.
+- A container can't be refused a name that doesn't exist yet. `.claude`, `.git` and the others that configure assistants are created empty and hidden before.
+
+One thing of the person stays open to it: the variables they keep in Windows (`HKCU\Environment`). It needs the registry to connect to the internet, and they come with it. Windows ignores what refuses something to a container, so closing them would take changing a permission of Windows itself. What other programs keep in the registry is closed.
 
 ## Its files
 
-Everything of a project is in the app's own data (`~/Library/Application Support/com.getjusto.dupla`), so the person sees it only in the app. The assistants work in `work`:
+Everything of a project is in the app's own data (`~/Library/Application Support/com.getjusto.dupla`, or `%LOCALAPPDATA%\com.getjusto.dupla` in Windows), so the person sees it only in the app. The assistants work in `work`:
 
 | In `work` | What it has | Who sees it |
 | --- | --- | --- |
@@ -37,7 +52,7 @@ Everything of a project is in the app's own data (`~/Library/Application Support
 | `instructions.md` | The person's notes, which are edited in the settings | |
 | The rest | The assistant's scripts and data | Nobody |
 
-`files.rs` lists only `out`, and checks that it is a folder: the assistant could replace it with a link to another one. When an answer ends, `TurnDone` has the files of `out` that appeared or changed meanwhile, and the chat shows them even if the assistant doesn't name them. Another chat of the project working at the same time can add its own.
+`files.rs` lists only `out`, and checks that it is a folder: the assistant could replace it with a link to another one. When an answer ends, `TurnDone` has the files of `out` that appeared or changed meanwhile, by comparing them with how they were when it started (`versions::changed`), and the chat shows them even if the assistant doesn't name them. Another chat of the project working at the same time can add its own.
 
 The person can organize `out` as in Finder (`results.rs`): folders, names, moving and deleting. Nothing replaces another file, and what is deleted goes to the Trash of the Mac, from where the app can bring it back while it is open. The interface can only change what is inside `out`.
 
@@ -65,7 +80,7 @@ A file is dragged from the list, the chat or the message box. The drag is the sy
 
 ### How each file is shown
 
-`src/files/formats.ts` says what each type is. The interface shows pictures, videos, PDF, tables, Markdown and pages. The core reads Excel (`calamine`) and Word (`textutil`, which comes with the Mac). Of the rest it shows the first page as the system draws it, which is also where the small pictures of the list come from (QuickLook, in a process of its own).
+`src/files/formats.ts` says what each type is. The interface shows pictures, videos, PDF, tables, Markdown and pages. The core reads Excel (`calamine`) and Word (with `textutil`, which comes with the Mac, and with `system/windows_word.rs` in Windows, which only knows `.docx`). Of the rest it shows the first page as the system draws it, which is also where the small pictures of the list come from (QuickLook, in a process of its own).
 
 A page is shown in a frame without scripts and without the internet. It can't ask for the images and styles it uses, so `ownFiles.ts` puts the ones of the project inside it.
 
@@ -100,6 +115,10 @@ A message sent while the assistant works goes to the same run (`agents/mod.rs`, 
 
 Closing the window hides it, and the assistants go on (`src-tauri/src/closing.rs`). Leaving the app, in any way, asks first if one is working, stops them and waits for what they did to be saved. `awake.rs` keeps the Mac awake while one works by itself. `notices.rs` tells how an answer ended, or that it waits for the person, only when the window isn't in front.
 
+Windows has no Dock to come back from: there, closing the window leaves the app, unless an assistant is working. Then it stays beside the clock (`windows/leaving.rs`).
+
+The window has one bar at the top. In a Mac, its buttons are over the sidebar. Windows can't put its own over the app: there the window has no bar of the system (`decorations` in `tauri.windows.conf.json`), and `src/components/WindowBar.tsx` moves it and has the buttons, which also work over a dialog. Pointing at the one that maximizes doesn't show the layouts of Windows 11. `Win+Z` does. Alt alone would open a menu that isn't there and stop the window: `windows/shortcuts.rs` ignores it.
+
 The app changes to its next version when it ends, never while it runs (`src-tauri/src/updates.rs`). Restarting it to change earlier asks the same as leaving it. [Releasing](releasing.md) says how a version gets to every copy.
 
 «Working» there is `Turns`, and not `Core::is_running`: a terminal is running even if nothing happens in it.
@@ -122,7 +141,7 @@ Actions run in the automatic mode of each assistant's program, always, as in T3 
 
 The whole Mac and the internet, as in T3 Code: the folder of the project is only where they work.
 
-- **Codex** keeps its own sandbox (`filesystem` in `codex.rs`): commands read any file, use the network and write in the workspace and the temporary folders. Anything else, such as writing in other folders or using what the sandbox closes (`sips` with an SVG), asks to leave it, and the review answers. No path is denied: with one, Codex never lets a command out, and the project's program can't start inside its sandbox.
+- **Codex** keeps its own sandbox (`filesystem` in `codex.rs`): commands read any file, use the network and write in the workspace and the temporary folders. Anything else, such as writing in other folders or using what the sandbox closes (`sips` with an SVG), asks to leave it, and the review answers. No path is denied: with one, Codex never lets a command out, and the project's program can't start inside its sandbox. In Windows its sandbox also closes secure connections (`SEC_E_NO_CREDENTIALS`) and the project's program can't start in it: such commands ask to leave it, and the launcher says why it couldn't start.
 - **Claude Code** has no sandbox: its review looks at each action. It can't read the app's own data (`OWN_DATA` in `claude.rs`), but a command could. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` would hide its credentials from the commands, but it turns the automatic mode off.
 - Both search and read the web. Codex only offers its search with OpenAI's service: with another provider it uses commands or the browser.
 - What the person has for other work stays out: settings, connectors and skills.
@@ -136,7 +155,7 @@ Two things skip it: the app's own tools, except the ones that act on a page, and
 
 ## The gateway
 
-A local MCP server with the app's own tools (`app_tools.rs`): showing something beside the chat and using the browser there. Each run of an assistant has a random token, valid while it runs and only for its chat.
+A local MCP server with the app's own tools (`app_tools.rs`): showing something to the person and using the browser beside the chat. Tables, comparisons and reports are read in the chat (`chat/ShownData.tsx`, with the components of `panel`), and open beside it only if the person asks. A file opens there by itself (`applyToPanels`). Each run of an assistant has a random token, valid while it runs and only for its chat.
 
 `turns.rs` tells the commands of the project's program from the rest, to name the platform in the chat, and loads the site again after one that changed something.
 
@@ -145,7 +164,7 @@ A local MCP server with the app's own tools (`app_tools.rs`): showing something 
 The tabs at the right belong to a chat. The person and the assistant use the same ones, as in T3 Code: the `preview_*` tools have T3's names and descriptions (`prompts/browser_tools.json`).
 
 - `browser_tools.rs` checks each call and waits for pages, dialogs and downloads. It only knows the trait `browser::Browser`.
-- `src-tauri/src/browser` implements it with a WebKit view per tab. WebKit has no remote control protocol, so the actions are events made in the page (`page/automation.js`), in a world the page can't see. `page/playwright-injected.js` finds elements and describes the page the way Playwright does: it is `playwright-core` 1.64.1's own script, extracted without changes from its bundle.
+- `src-tauri/src/browser` implements it with a WebKit view per tab, or a WebView2 one in Windows (`browser/windows`), which is driven with the protocol of Chrome's developer tools. WebKit has no remote control protocol, so the actions are events made in the page (`page/automation.js`), in a world the page can't see. `page/playwright-injected.js` finds elements and describes the page the way Playwright does: it is `playwright-core` 1.64.1's own script, extracted without changes from its bundle. WebView2 draws nothing of a page that is hidden, so a picture of one would never come: `browser/windows/sight.rs` shows it out of the window while someone takes a picture or records it.
 - Each workspace has its own cookies (`profile_identifier`), deleted with it. Before macOS 14 they last while the tab is open.
 
 Known limits: the inside of frames from other sites can't be read or used, a page that only accepts real clicks (`isTrusted`) ignores the assistant's, and a window opened by a page is another tab that can't talk back to it.
@@ -190,7 +209,7 @@ The chat (messages, questions, approvals and message box) started from T3 Code's
 
 The pages are native views above the interface, so nothing can be drawn over them. While a dialog is open, `panel/Page.tsx` puts a picture of the page in its place and then hides it. Whatever goes over a page has to use `panel/coverBrowser.ts`.
 
-They also take the keyboard. The shortcuts belong to the native menu (`src-tauri/src/menu.rs`), which works from anywhere: it sends the action to the interface, and `useMenuAction` in `lib/menu.ts` hears it. Don't listen for ⌘ and a letter in a component: the ones of the menu never arrive as keys.
+They also take the keyboard. The shortcuts belong to the native menu (`src-tauri/src/native_menu.rs`), or to each view in Windows (`windows/shortcuts.rs`), and work from anywhere: `menu.rs` sends the action to the interface, and `useMenuAction` in `lib/menu.ts` hears it. Don't listen for ⌘ and a letter in a component: the ones of the menu never arrive as keys.
 
 ⌘F has several possible answers on the same screen: the chat, the files, a table and the page. `useFind` (`lib/finding.ts`) gives it to the one the person used last. A bar to search goes beside a page, never over it.
 
@@ -225,7 +244,7 @@ Pasting and correcting are done by the Mac (`editing.rs`), because the interface
 | `sidebar` | The projects and the list of chats. `chatGroups.ts` has its order: what waits for the person, the pinned ones, the rest by date |
 | `search` | The box of ⌘K. What was said in the chats is searched in the core (`search.rs`) |
 | `chat` | The conversation. `turns.ts` orders its items and `workGroups.ts` puts together the repeated steps |
-| `panel` | The tabs at the right: the browser and what the assistant shows |
+| `panel` | The tabs at the right: the browser, the files and what opens there. The tables and charts are also the ones of the chat |
 | `menus` | The menus of the right button |
 | `print` | What is printed or saved as PDF |
 | `files` | «Archivos», which goes through the folders of `out`, and how each file is seen |

@@ -1,12 +1,12 @@
 //! How Codex connects: like the person's own Codex, in the folder of `folder.rs`.
 //!
 //! Codex runs with a home of its own, so the instructions, tools and rules the person has for
-//! other work stay out. Only the connection is shared: a link to the session, which Codex
-//! follows when it renews it, and the provider of their configuration. The app never reads the
-//! session, and a copy of it would end the person's own: each renewal works once.
+//! other work stay out. Only the connection is shared: the session (`codex_session_*.rs`), and the
+//! provider of their configuration. The app never reads the session, and a copy of it left alone
+//! would end the person's own: each renewal works once.
 
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use toml::Table;
@@ -18,6 +18,13 @@ use crate::core::Core;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::files;
 use crate::model::{AgentAccount, AgentKind};
+
+#[cfg(target_os = "macos")]
+#[path = "codex_session_mac.rs"]
+mod here;
+#[cfg(windows)]
+#[path = "codex_session_windows.rs"]
+mod here;
 
 const SESSION_FILE: &str = "auth.json";
 /// Codex takes it before changing the session.
@@ -132,9 +139,9 @@ fn share(person: &Path, home: &Path) -> Result<Connection> {
     static SHARING: Mutex<()> = Mutex::new(());
     let _sharing = SHARING.lock().unwrap_or_else(PoisonError::into_inner);
 
-    for name in [SESSION_FILE, SESSION_LOCK] {
-        link(&person.join(name), &home.join(name))?;
-    }
+    let (theirs, ours) = (person.join(SESSION_FILE), home.join(SESSION_FILE));
+    let lock = (person.join(SESSION_LOCK), home.join(SESSION_LOCK));
+    here::share_session(&theirs, &ours, (&lock.0, &lock.1))?;
     let settings = connection_settings(&person.join("config.toml"))?;
     let text = toml::to_string(&settings).map_err(AppError::internal)?;
     let configuration = home.join("config.toml");
@@ -176,19 +183,4 @@ fn settings(configuration: &Path) -> Result<Table> {
         let path = configuration.display();
         AppError::new(ErrorCode::AgentFailed, format!("{path} isn't valid TOML"))
     })
-}
-
-fn link(target: &Path, link: &Path) -> Result<()> {
-    if std::fs::read_link(link).is_ok_and(|current| current == target) {
-        return Ok(());
-    }
-    // In one step: a Codex that is running may be about to read it.
-    let temporary: PathBuf = link.with_extension("link");
-    match std::fs::remove_file(&temporary) {
-        Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-        _ => {}
-    }
-    std::os::unix::fs::symlink(target, &temporary)?;
-    std::fs::rename(&temporary, link)?;
-    Ok(())
 }

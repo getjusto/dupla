@@ -7,6 +7,7 @@ import {agoText} from '../lib/dates.ts'
 import {useCarriedFiles, useFileDrag} from '../lib/fileDrag.ts'
 import {fileName} from '../lib/files.ts'
 import type {ResultFolder} from '../lib/results.ts'
+import {hasShortcutKey} from '../lib/system.ts'
 import {FolderPicture, type Layout} from './FilePicture.tsx'
 import {useFileActions} from './fileActions.ts'
 import {NameInput} from './NameInput.tsx'
@@ -90,7 +91,8 @@ export function FileItem({
         aria-current={isCurrent ? 'page' : undefined}
         {...{[FILE_ATTRIBUTE]: path}}
         onClick={event => {
-          if (event.metaKey || event.shiftKey || isSelecting) selection.toggle(path, event.shiftKey)
+          if (hasShortcutKey(event) || event.shiftKey || isSelecting)
+            selection.toggle(path, event.shiftKey)
           // A click without a pointer comes from the keyboard.
           else onOpen(event.detail === 0)
         }}

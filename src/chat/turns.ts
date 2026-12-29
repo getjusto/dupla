@@ -17,13 +17,15 @@ export interface Turn {
   id: string
   /** What the person wrote. `null` when the chat was cut before it. */
   message: ItemOf<'user'> | null
-  /** What the assistant did and said along the way. */
+  /** What the assistant did, said and showed along the way. */
   work: ChatItem[]
-  /** What it showed or needs, apart from its work. */
-  shown: ChatItem[]
+  /** The part of its work that stays when the rest is closed. */
+  summary: ChatItem[]
+  /** What it can't go on without, and how it ended if it was badly. */
+  unsolved: ChatItem[]
   /** The end of the answer. */
   answer: ItemOf<'assistant'> | null
-  /** What it left in the files, besides what it already showed. */
+  /** What it left in the files, besides what the summary shows. */
   files: MadeFile[]
   /** What it deleted from the files. */
   removed: string[]
@@ -42,10 +44,8 @@ export function isOf<Type extends ItemContent['type']>(type: Type) {
   return (item: ChatItem): item is ItemOf<Type> => item.content.type === type
 }
 
-/** What it showed, what it can't go on without, and how it ended if it was badly. */
-function isShown({content}: ChatItem): boolean {
+function isUnsolved({content}: ChatItem): boolean {
   switch (content.type) {
-    case 'view':
     case 'error':
       return true
     case 'approval':
@@ -61,9 +61,19 @@ function isViewOf(path: string) {
     content.type === 'view' && content.view.kind === 'file' && content.view.path === path
 }
 
-/** Work that the person has to see even when the rest is closed. */
-export function isNotable({content}: ChatItem): boolean {
-  return content.type === 'activity' && content.status === 'denied'
+/**
+ * What was denied, and what it showed since the last question that the person answered: what it
+ * showed before was to decide that.
+ */
+function summaryOf(work: readonly ChatItem[]): ChatItem[] {
+  const decided = work.findLastIndex(
+    ({content}) => content.type === 'question' && content.status === 'answered',
+  )
+  return work.filter(
+    ({content}, index) =>
+      (content.type === 'activity' && content.status === 'denied') ||
+      (content.type === 'view' && index > decided),
+  )
 }
 
 /** The items of each turn. */
@@ -91,7 +101,8 @@ function toTurn(items: readonly ChatItem[], known: ReadonlySet<string>): Turn {
     id: first.id,
     message: isFromPerson ? first : null,
     work: [],
-    shown: [],
+    summary: [],
+    unsolved: [],
     answer: null,
     files: [],
     removed: [],
@@ -103,6 +114,7 @@ function toTurn(items: readonly ChatItem[], known: ReadonlySet<string>): Turn {
   }
   /** Before the assistant went on. */
   let worked = 0
+  const made = new Set<string>()
   for (const item of isFromPerson ? items.slice(1) : items) {
     if (isOf('turnDone')(item)) {
       const {milliseconds, wasStopped, wasInterrupted, files, removed} = item.content
@@ -110,10 +122,7 @@ function toTurn(items: readonly ChatItem[], known: ReadonlySet<string>): Turn {
       turn.wasStopped = wasStopped
       turn.wasInterrupted = wasInterrupted
       turn.removed = [...new Set([...turn.removed, ...removed])]
-      const paths = new Set([...turn.files.map(({path}) => path), ...files])
-      turn.files = [...paths]
-        .filter(path => !turn.shown.some(isViewOf(path)))
-        .map(path => ({path, isUpdate: known.has(path)}))
+      for (const path of files) made.add(path)
     } else if (isOf('turnResumed')(item)) {
       worked = turn.milliseconds ?? 0
       turn.milliseconds = null
@@ -121,15 +130,22 @@ function toTurn(items: readonly ChatItem[], known: ReadonlySet<string>): Turn {
       turn.wasInterrupted = false
       turn.startedAt = item.createdAt
       // It is being solved.
-      turn.shown = turn.shown.filter(shown => !isOf('error')(shown))
-    } else if (isShown(item)) turn.shown.push(item)
+      turn.unsolved = turn.unsolved.filter(unsolved => !isOf('error')(unsolved))
+    } else if (isUnsolved(item)) turn.unsolved.push(item)
     else turn.work.push(item)
   }
-  const answer = turn.work.at(-1)
+  // It may end showing something, after its answer.
+  const isDone = turn.milliseconds !== null
+  const last = turn.work.findLastIndex(item => !(isDone && isOf('view')(item)))
+  const answer = turn.work[last]
   if (answer && isOf('assistant')(answer)) {
     turn.answer = answer
-    turn.work.pop()
+    turn.work.splice(last, 1)
   }
+  turn.summary = summaryOf(turn.work)
+  turn.files = [...made]
+    .filter(path => !turn.summary.some(isViewOf(path)))
+    .map(path => ({path, isUpdate: known.has(path)}))
   return turn
 }
 

@@ -26,7 +26,9 @@ use crate::results::{self, Deletions};
 use crate::store::{ChatRecord, Store, new_id, now_ms};
 use crate::terminal::Terminals;
 use crate::turns::{self, Start, Turns};
-use crate::{attachments, backups, browser_tools, documents, http, instructions, links, text};
+use crate::{
+    attachments, backups, browser_tools, documents, http, instructions, links, system, text,
+};
 
 /// How long a deleted chat can come back.
 const DELETED_CHAT_MS: i64 = 30 * 24 * 60 * 60 * 1000;
@@ -172,6 +174,10 @@ impl Dupla {
         if let Err(error) = turns::forget_conversations(&self.core).await {
             tracing::warn!(%error, "Could not delete what an assistant kept of a project");
         }
+        #[cfg(windows)]
+        crate::enclosure::forget(&crate::system::real_path(
+            self.core.paths.project_dir(id)?.private()?,
+        )?);
         self.core.paths.remove_project_dir(id);
         self.renew_copies();
         Ok(open)
@@ -817,7 +823,7 @@ impl Dupla {
         path: &str,
         version: Option<&str>,
     ) -> Result<String> {
-        documents::page(&self.content_path(workspace_id, path, version)?).await
+        system::text_document_page(&self.content_path(workspace_id, path, version)?).await
     }
 
     /// Leaves a workbook of Excel in the results. Answers its path.

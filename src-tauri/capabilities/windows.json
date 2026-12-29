@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "window-bar",
+  "description": "The buttons of the window. In a Mac the system draws them.",
+  "platforms": ["windows"],
+  "webviews": ["main"],
+  "permissions": [
+    "core:window:allow-close",
+    "core:window:allow-is-maximized",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize"
+  ]
+}

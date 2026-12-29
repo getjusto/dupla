@@ -1,7 +1,6 @@
 //! What is inside the documents of Office, for the interface to show it.
 
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::io::Cursor;
 use std::path::Path;
 
@@ -9,7 +8,6 @@ use calamine::{Data, Reader as _, open_workbook_auto_from_rs};
 
 use rust_xlsxwriter::{Format, Workbook};
 
-use crate::agents::process;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::files;
 use crate::model::{Cell, NewSheet, Sheet};
@@ -20,8 +18,6 @@ const MAX_COLUMNS: usize = 100;
 /// From here on, the dots help to read a number. A year is under it.
 const GROUPED_FROM: f64 = 10_000.0;
 const MAX_SHEET_NAME: usize = 31;
-/// It comes with the Mac, and reads Word, RTF and OpenDocument.
-const TEXT_TOOL: &str = "/usr/bin/textutil";
 
 /// The sheets of a workbook that have something.
 pub async fn sheets(book: &Path) -> Result<Vec<Sheet>> {
@@ -148,18 +144,4 @@ fn sheet_name(name: &str, used: &mut HashSet<String>) -> String {
         numbered = format!("{name} {n}");
     }
     numbered
-}
-
-/// A text document as a page.
-pub async fn page(document: &Path) -> Result<String> {
-    let mut command = process::clean_command(TEXT_TOOL, OsStr::new("/usr/bin:/bin"));
-    // Without what it names on the internet.
-    command
-        .args(["-convert", "html", "-noload", "-stdout"])
-        .arg(document);
-    let output = command.kill_on_drop(true).output().await?;
-    if !output.status.success() || output.stdout.is_empty() {
-        return Err(AppError::new(ErrorCode::NotFound, "not a text document"));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

@@ -4,6 +4,7 @@ import type {ReactNode} from 'react'
 import {copy} from '../copy.ts'
 import {useCoverBrowser} from '../panel/coverBrowser.ts'
 import {Button, IconButton} from './Button.tsx'
+import {ignoreWindowBar} from './WindowBar.tsx'
 
 export const OVERLAY = 'animate-fade fixed inset-0 z-40 bg-zinc-950/20'
 export const CONTENT =
@@ -35,6 +36,7 @@ export function Dialog({
         <RadixDialog.Overlay className={OVERLAY} />
         <RadixDialog.Content
           onOpenAutoFocus={focusItself}
+          onInteractOutside={ignoreWindowBar}
           className={`${CONTENT} ${width} ${className}`}
           {...(description ? {} : {'aria-describedby': undefined})}
         >

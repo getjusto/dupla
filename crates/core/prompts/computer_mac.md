@@ -1,0 +1,1 @@
+- You can use the whole Mac and the internet (files anywhere, programs, web search, downloads). Use them to get what the task needs—such as the business's real photos and logo—instead of making things up or saying you can't.

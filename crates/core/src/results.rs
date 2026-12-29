@@ -1,16 +1,14 @@
 //! What the person does with the results of a workspace: the same as in Finder, only in `out`.
 
-use std::ffi::CString;
-use std::io::{Error, ErrorKind, Write as _};
-use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::MetadataExt as _;
+use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use crate::core::Host;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::files::{self, ATTACHMENTS_FOLDER, DOWNLOADS_FOLDER, RESULTS_FOLDER};
-use crate::store::{new_id, now_ms};
+use crate::store::new_id;
+use crate::system;
 
 /// The deletions that can be undone. The last ones: the interface only offers the last.
 const MAX_KEPT_DELETIONS: usize = 20;
@@ -150,35 +148,11 @@ pub fn bring_made(folder: &Path, file: &Path, name: &str) -> Result<String> {
 
 /// Moves a file that was downloaded to the results. Answers its path.
 pub fn bring_download(folder: &Path, file: &Path, name: &str) -> Result<String> {
-    quarantine(file)?;
+    system::mark_as_downloaded(file)?;
     files::prepare_workspace(folder)?;
     files::create_folder_inside(folder, DOWNLOADS_FOLDER)?;
     let name = files::visible_name(name).unwrap_or_else(|| "archivo".to_string());
     put(folder, file, DOWNLOADS_FOLDER, &name)
-}
-
-/// Marks a file as something of the internet, as browsers do: the Mac asks before running it.
-fn quarantine(file: &Path) -> Result<()> {
-    const BROWSER_DOWNLOAD: &str = "0083";
-    let seconds = now_ms() / 1000;
-    let mark = format!("{BROWSER_DOWNLOAD};{seconds:x};Dupla;");
-    let file = CString::new(file.as_os_str().as_bytes()).map_err(AppError::internal)?;
-    // SAFETY: both names end in zero, and the length is the one of the mark.
-    let answer = unsafe {
-        libc::setxattr(
-            file.as_ptr(),
-            c"com.apple.quarantine".as_ptr(),
-            mark.as_ptr().cast(),
-            mark.len(),
-            0,
-            libc::XATTR_NOFOLLOW,
-        )
-    };
-    if answer == 0 {
-        Ok(())
-    } else {
-        Err(Error::last_os_error().into())
-    }
 }
 
 /// Gives another name to a file or a folder, where it is. Answers its new path.
@@ -190,17 +164,12 @@ pub fn rename(folder: &Path, path: &str, name: &str) -> Result<String> {
     let renamed = format!("{inside}/{name}");
     let source = files::resolve_inside(folder, path)?;
     let target = files::place_inside(folder, &renamed)?;
-    let id_of = |path: &Path| {
-        path.symlink_metadata()
-            .ok()
-            .map(|known| (known.dev(), known.ino()))
-    };
     // Only the capitals change: for the disk it is the same name.
-    if id_of(&target).is_some() && id_of(&target) == id_of(&source) {
+    if system::is_same_file(&target, &source) {
         std::fs::rename(source, target)?;
         return Ok(renamed);
     }
-    match rename_new(&source, &target) {
+    match system::move_new(&source, &target) {
         Ok(()) => Ok(renamed),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => {
             Err(AppError::new(ErrorCode::NameTaken, name))
@@ -211,26 +180,15 @@ pub fn rename(folder: &Path, path: &str, name: &str) -> Result<String> {
 
 /// Moves `source` to `inside`, with a number if there is something with its `name`.
 fn put(folder: &Path, source: &Path, inside: &str, name: &str) -> Result<String> {
-    let place = |relative: &str| match rename_new(source, &files::place_inside(folder, relative)?) {
-        Ok(()) => Ok(Some(())),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(None),
-        Err(error) => Err(error.into()),
+    let place = |relative: &str| {
+        let target = files::place_inside(folder, relative)?;
+        match system::move_new(source, &target) {
+            Ok(()) => Ok(Some(())),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     };
     Ok(files::create_numbered(inside, name, place)?.0)
-}
-
-/// Fails if `target` exists. The one of the standard library would replace it, and the
-/// assistant can have just written it.
-fn rename_new(source: &Path, target: &Path) -> std::io::Result<()> {
-    let [source, target] = [source, target].map(|path| CString::new(path.as_os_str().as_bytes()));
-    let (source, target) = (source?, target?);
-    // SAFETY: both are texts that end in zero and live until it answers.
-    let answer = unsafe { libc::renamex_np(source.as_ptr(), target.as_ptr(), libc::RENAME_EXCL) };
-    if answer == 0 {
-        Ok(())
-    } else {
-        Err(Error::last_os_error())
-    }
 }
 
 /// The person can only change what the app shows them: here `relative` is one of the results.

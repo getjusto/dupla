@@ -8,6 +8,7 @@ import {copy} from '../copy.ts'
 import {app} from '../lib/app.ts'
 import {useApp} from '../lib/appState.ts'
 import {useAppVersion} from '../lib/appVersion.ts'
+import {isWindows, keysText} from '../lib/system.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
 import {ProjectItems} from '../menus/ProjectItems.tsx'
 import type {SettingsSection} from '../settings/SettingsDialog.tsx'
@@ -43,10 +44,12 @@ export function Sidebar({
   return (
     <>
       <nav style={{width: sidebar.width}} className="flex shrink-0 flex-col">
-        {/* The buttons of the window are here. */}
-        <div data-tauri-drag-region className="flex h-12 shrink-0 items-center justify-end">
-          <SidebarButton />
-        </div>
+        {/* The buttons of the window are here. In Windows they have a bar of their own. */}
+        {isWindows ? null : (
+          <div data-tauri-drag-region className="flex h-12 shrink-0 items-center justify-end">
+            <SidebarButton />
+          </div>
+        )}
         <div className="flex flex-col gap-2 pl-2">
           <ContextMenu
             items={<ProjectItems onAdd={onAddProject} onOpenSettings={onOpenSettings} />}
@@ -153,7 +156,7 @@ function moveInList(event: KeyboardEvent<HTMLElement>) {
 function Shortcut({children}: {children: string}) {
   return (
     <kbd className="shrink-0 font-sans text-xs text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
-      {children}
+      {keysText(children)}
     </kbd>
   )
 }

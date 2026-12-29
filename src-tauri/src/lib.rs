@@ -1,17 +1,40 @@
 //! The window of Dupla: connects the interface to `dupla-core`.
 
+// What talks to the system has a file for each one, with the same functions. The ones of Windows
+// are in `windows`.
+#[cfg_attr(windows, path = "windows/awake.rs")]
 mod awake;
 mod browser;
 mod closing;
 mod commands;
+#[cfg_attr(windows, path = "windows/dialogs.rs")]
+mod dialogs;
+#[cfg_attr(windows, path = "windows/editing.rs")]
 mod editing;
+#[cfg_attr(windows, path = "windows/finder.rs")]
 mod finder;
+#[cfg_attr(windows, path = "windows/leaving.rs")]
+mod leaving;
 mod menu;
+#[cfg(target_os = "macos")]
+mod native_menu;
+#[cfg_attr(windows, path = "windows/notices.rs")]
 mod notices;
+#[cfg(windows)]
+#[path = "windows/picture.rs"]
+mod picture;
+#[cfg_attr(windows, path = "windows/printing.rs")]
 mod printing;
+#[cfg_attr(windows, path = "windows/right_click.rs")]
 mod right_click;
+#[cfg(windows)]
+#[path = "windows/shortcuts.rs"]
+mod shortcuts;
+#[cfg_attr(windows, path = "windows/texts.rs")]
 mod texts;
 mod updates;
+#[cfg_attr(windows, path = "windows/window_place.rs")]
+mod window_place;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,8 +46,6 @@ use dupla_core::browser::Browser;
 use dupla_core::core::{Host, Notice, NoticeKind};
 use dupla_core::error::{AppError, Result};
 use dupla_core::model::AppEvent;
-use objc2_app_kit::NSWindow;
-use objc2_foundation::{NSFileManager, NSString, NSURL};
 use tauri::{
     AppHandle, Emitter as _, EventTarget, Manager as _, RunEvent, UserAttentionType, WindowEvent,
 };
@@ -70,7 +91,7 @@ impl Host for Window {
             return;
         }
         notices::show(&notice);
-        // Without notices, the Dock is all there is.
+        // Without notices, the icon of the app is all there is.
         if matches!(notice.kind, NoticeKind::Approval | NoticeKind::Question(_)) {
             self.ask_for_attention();
         }
@@ -89,20 +110,12 @@ impl Host for Window {
     }
 
     fn trash(&self, path: &Path) -> Result<PathBuf> {
-        let path = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
-        let mut place = None;
-        NSFileManager::defaultManager()
-            .trashItemAtURL_resultingItemURL_error(&path, Some(&mut place))
-            .map_err(AppError::internal)?;
-        let place = place.and_then(|place| place.path());
-        place
-            .map(|place| PathBuf::from(place.to_string()))
-            .ok_or_else(|| AppError::internal("the Trash didn't say where it put it"))
+        finder::trash(path)
     }
 }
 
 impl Window {
-    /// Bounces the Dock icon while the assistant waits.
+    /// Makes the icon of the app call the person while the assistant waits.
     fn ask_for_attention(&self) {
         if let Some(window) = self.app.get_window(MAIN) {
             let _ = window.request_user_attention(Some(UserAttentionType::Informational));
@@ -158,22 +171,6 @@ fn open(app: &Dupla, arrival: &Arrival) {
     }
 }
 
-/// Shows the window where the person left it the last time. The Mac remembers it, and brings it back
-/// if its screen isn't there anymore. On the main thread.
-fn place_window(app: &AppHandle) {
-    let Some(window) = app.get_window(MAIN) else {
-        return;
-    };
-    if let Ok(native) = window.ns_window() {
-        // SAFETY: Tauri answers the live window, on the main thread.
-        let native = unsafe { &*native.cast::<NSWindow>() };
-        let name = NSString::from_str(MAIN);
-        native.setFrameUsingName(&name);
-        native.setFrameAutosaveName(&name);
-    }
-    show_window(app);
-}
-
 fn show_window(app: &AppHandle) {
     if let Some(window) = app.get_window(MAIN) {
         let _ = window.unminimize();
@@ -188,7 +185,7 @@ pub fn run() {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn")),
         )
         .init();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // First: a second copy hands its link to this one and ends.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_window(app)
@@ -200,12 +197,10 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        .menu(menu::build)
-        .on_menu_event(|app, event| menu::choose(app, &event))
         .on_window_event(|window, event| match event {
             WindowEvent::CloseRequested { api, .. } if window.label() == MAIN => {
                 api.prevent_close();
-                closing::hide_window(window.app_handle());
+                leaving::close_window(window.app_handle());
             }
             WindowEvent::Focused(true) => notices::clear(),
             _ => {}
@@ -213,7 +208,14 @@ pub fn run() {
         .manage(Arrivals::new())
         .setup(|app| {
             let handle = app.handle();
-            let (data, home) = (app.path().app_data_dir()?, app.path().home_dir()?);
+            // In Windows the other one goes with the person to every computer of their company:
+            // this has gigabytes of programs.
+            let data = if cfg!(windows) {
+                app.path().app_local_data_dir()?
+            } else {
+                app.path().app_data_dir()?
+            };
+            let home = app.path().home_dir()?;
             let tabs = Tabs::new(handle.clone());
             app.manage(tabs.clone());
             let host: Arc<dyn Host> = Arc::new(Window {
@@ -228,16 +230,23 @@ pub fn run() {
                 std::process::exit(1);
             });
             app.manage(dupla);
-            closing::listen(handle);
+            leaving::listen(handle);
             updates::start(handle)?;
             let choosing = handle.clone();
             notices::listen(move |chat| arrive(&choosing, Arrival::Chat(chat)));
 
-            place_window(handle);
+            if let Some(window) = app.get_window(MAIN) {
+                window_place::restore(&window);
+                #[cfg(windows)]
+                shortcuts::ignore_menu_key(&window)?;
+            }
+            show_window(handle);
             right_click::watch_presses();
             if let Some(interface) = app.get_webview(MAIN) {
                 let handle = handle.clone();
-                // It has its own menus: WebKit only opens one where the interface hears nothing.
+                #[cfg(windows)]
+                shortcuts::listen(&interface)?;
+                // It has its own menus: this is only for where the interface hears nothing.
                 right_click::listen(&interface, move |press| {
                     let (x, y) = (press.in_window.x, press.in_window.y);
                     emit(&handle, AppEvent::FrameMenu { x, y });
@@ -245,12 +254,19 @@ pub fn run() {
             }
 
             let handle = handle.clone();
-            app.deep_link().on_open_url(move |event| {
+            let receive = move |links: Vec<tauri::Url>| {
                 show_window(&handle);
-                for link in event.urls() {
+                for link in links {
                     arrive(&handle, Arrival::Link(link.into()));
                 }
-            });
+            };
+            // Windows starts the app with its link, before anybody could listen.
+            #[cfg(windows)]
+            if let Some(links) = app.deep_link().get_current()? {
+                receive(links);
+            }
+            app.deep_link()
+                .on_open_url(move |event| receive(event.urls()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -353,11 +369,15 @@ pub fn run() {
             commands::workspaces,
             commands::write_attachment,
             commands::write_terminal,
-        ])
-        .build(tauri::generate_context!());
-    match app {
+        ]);
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(native_menu::build)
+        .on_menu_event(|app, event| native_menu::choose(app, &event));
+    match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(|app, event| match event {
             // The icon of the Dock.
+            #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => show_window(app),
             RunEvent::Exit => app.state::<Updates>().install_on_exit(),
             _ => {}

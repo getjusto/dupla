@@ -33,8 +33,9 @@ import {MadeFiles} from './MadeFiles.tsx'
 import {Markdown} from './Markdown.tsx'
 import {RemovedFiles} from './RemovedFiles.tsx'
 import {SentMessage} from './SentMessage.tsx'
+import {ShownData} from './ShownData.tsx'
 import {TurnError, type WaysOut} from './TurnError.tsx'
-import {type ItemOf, isNotable, isOf, type Turn, toTurns} from './turns.ts'
+import {type ItemOf, isOf, type Turn, toTurns} from './turns.ts'
 import {ViewCard} from './ViewCard.tsx'
 import {Thinking, WorkGroupRow, WorkRow} from './WorkRow.tsx'
 import {groupWork} from './workGroups.ts'
@@ -302,10 +303,10 @@ const TurnView = memo(function TurnView({
   const {isRetrying} = useLiveness(useContext(ChatContext).chatId)
   const isOpen = isRevealed || (isOpenByPerson ?? (isRunning || !turn.answer))
   const Chevron = isOpen ? ChevronDown : ChevronRight
-  const work = isOpen ? turn.work : turn.work.filter(isNotable)
+  const work = isOpen ? turn.work : turn.summary
   /** What it answers, while it can still go on. */
   const message = (isLast && !isRunning && turn.message?.content.text) || null
-  const hasError = turn.shown.some(isOf('error'))
+  const hasError = turn.unsolved.some(isOf('error'))
   const isCut = turn.wasStopped || turn.milliseconds === null
   const isThinking = isRunning && (isRetrying || isIdle(turn))
   const toggleSteps = () => setIsOpenByPerson(!isOpen)
@@ -314,7 +315,7 @@ const TurnView = memo(function TurnView({
       {turn.message ? <UserMessage item={turn.message} /> : null}
       {isRunning || turn.work.length || turn.milliseconds !== null ? (
         <div className="mt-1">
-          {turn.work.length ? (
+          {turn.work.length > turn.summary.length ? (
             <ContextMenu
               isPart
               items={
@@ -352,8 +353,8 @@ const TurnView = memo(function TurnView({
           {isThinking ? <Thinking since={turn.items.at(-1)?.createdAt ?? turn.startedAt} /> : null}
         </div>
       ) : null}
-      {turn.shown.map(item => (
-        <ShownItem key={item.id} item={item} message={message} ways={ways} />
+      {turn.unsolved.map(item => (
+        <UnsolvedItem key={item.id} item={item} message={message} ways={ways} />
       ))}
       {turn.answer?.content.text ? <Answer item={turn.answer} isDone={!isRunning} /> : null}
       {isRunning ? <LiveFiles since={turn.startedAt} /> : null}
@@ -378,12 +379,12 @@ function isWaiting({content}: ChatItem): boolean {
 }
 
 /** Nothing on the screen says what it does: it neither writes, uses a tool nor waits. */
-function isIdle({work, shown, answer}: Turn): boolean {
+function isIdle({work, unsolved, answer}: Turn): boolean {
   if (answer?.content.text) return false
   const isBusy = work.some(
     ({content}) => content.type === 'activity' && content.status === 'running',
   )
-  return !isBusy && !shown.some(isWaiting)
+  return !isBusy && !unsolved.some(isWaiting)
 }
 
 const durations = {
@@ -403,7 +404,7 @@ function WorkTime({turn, isRunning}: {turn: Turn; isRunning: boolean}) {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [isRunning])
-  if (isRunning && turn.shown.some(isWaiting)) return copy.chat.waitingForYou
+  if (isRunning && turn.unsolved.some(isWaiting)) return copy.chat.waitingForYou
   if (isRunning) return copy.chat.workingFor(durations.text(now - turn.startedAt))
   // The app closed in the middle: nobody knows how long it took.
   if (turn.wasInterrupted || turn.milliseconds === null) return copy.chat.interrupted
@@ -411,7 +412,7 @@ function WorkTime({turn, isRunning}: {turn: Turn; isRunning: boolean}) {
   return turn.wasStopped ? copy.chat.stoppedAfter(time) : copy.chat.workedFor(time)
 }
 
-/** Something the assistant did or said before its answer. */
+/** Something the assistant did, said or showed before its answer. */
 function WorkItem({item}: {item: ChatItem}) {
   if (isOf('assistant')(item)) {
     return item.content.text ? (
@@ -429,10 +430,22 @@ function WorkItem({item}: {item: ChatItem}) {
       </div>
     )
   }
+  if (isOf('view')(item)) {
+    const {view} = item.content
+    return (
+      <div className="my-1.25 flex flex-col">
+        {view.kind === 'website' || view.kind === 'file' ? (
+          <ViewCard view={view} />
+        ) : (
+          <ShownData id={item.id} view={view} />
+        )}
+      </div>
+    )
+  }
   return <WorkRow content={item.content} />
 }
 
-function ShownItem({
+function UnsolvedItem({
   item: {id, content},
   message,
   ways,
@@ -442,8 +455,6 @@ function ShownItem({
   ways: WaysOut
 }) {
   switch (content.type) {
-    case 'view':
-      return <ViewCard id={id} view={content.view} />
     case 'approval':
       return <ApprovalCard itemId={id} approval={content} />
     case 'error':

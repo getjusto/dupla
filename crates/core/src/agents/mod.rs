@@ -235,11 +235,20 @@ fn app_tool(name: &str) -> Option<&str> {
     (server == APP_SERVER).then_some(tool)
 }
 
-/// What the shell runs, without the shell: `/bin/zsh -c 'ls -la'` → `ls -la`.
+/// What the shell runs, without the shell: `/bin/zsh -c 'ls -la'` → `ls -la`. On Windows,
+/// `'C:\…\powershell.exe' -NoProfile -Command 'ls'` → `ls`.
 fn script(command: &str) -> String {
     match shlex::split(command).as_deref() {
         Some([shell, flag, script])
             if shell.ends_with("sh") && matches!(flag.as_str(), "-c" | "-lc") =>
+        {
+            script.clone()
+        }
+        Some([shell, .., flag, script])
+            if ["powershell.exe", "pwsh.exe"]
+                .iter()
+                .any(|name| shell.ends_with(name))
+                && flag.eq_ignore_ascii_case("-command") =>
         {
             script.clone()
         }

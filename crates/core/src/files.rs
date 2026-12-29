@@ -1,16 +1,16 @@
 //! The folders of the workspaces and the app's own data.
 
-use std::fs::{File, Metadata, OpenOptions};
+use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Read as _, Seek as _, SeekFrom, Write as _};
-use std::os::fd::AsRawFd as _;
-use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, MAIN_SEPARATOR, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::dev;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::model::WorkspaceFile;
 use crate::project_file::Guide;
+use crate::system;
+pub use crate::system::without_links;
 
 /// What the assistant makes for the person: the only files of a workspace the app shows. The
 /// rest of its folder is the assistant's own.
@@ -24,7 +24,7 @@ pub const INSTRUCTIONS_FILE: &str = "instructions.md";
 /// The interface accepts 20,000 characters, of up to 4 bytes.
 const MAX_INSTRUCTIONS_BYTES: u64 = 80_000;
 pub const MAX_VIEWED_FILE_BYTES: u64 = 20 * 1024 * 1024;
-const MAX_LISTED_FILES: usize = 2000;
+pub const MAX_LISTED_FILES: usize = 2000;
 const MAX_LISTED_DEPTH: usize = 8;
 
 /// Where the app keeps its own data.
@@ -37,11 +37,15 @@ pub struct Paths {
 impl Paths {
     /// `data` is the app's data folder and `home` the person's.
     pub fn new(data: &Path, home: &Path) -> Result<Self> {
-        let paths = Self {
+        let mut paths = Self {
             data: dev::setting(dev::DATA_DIR).map_or_else(|| data.to_path_buf(), PathBuf::from),
             person: home.to_path_buf(),
         };
         create_private_dir(&paths.data)?;
+        // Windows can answer it with a short name (`NICOLA~1`), and it is compared with real ones.
+        if cfg!(windows) {
+            paths.data = system::real_path(&paths.data)?;
+        }
         Ok(paths)
     }
 
@@ -129,6 +133,11 @@ impl ChatDir {
         self.0.join("tmp")
     }
 
+    /// The app's instructions, for Claude Code.
+    pub fn instructions_file(&self) -> PathBuf {
+        self.0.join("instructions.md")
+    }
+
     /// The MCP servers, for Claude Code.
     pub fn servers_file(&self) -> PathBuf {
         self.0.join("mcp.json")
@@ -204,7 +213,7 @@ pub fn folder_name(name: &str) -> String {
         .collect();
     match cleaned.trim().trim_start_matches('.').trim() {
         "" => "Dupla".to_string(),
-        name => name.to_string(),
+        name => system::as_name(name),
     }
 }
 
@@ -214,29 +223,13 @@ fn private_dir(path: PathBuf) -> Result<PathBuf> {
 }
 
 pub fn create_private_dir(path: &Path) -> Result<()> {
-    use std::os::unix::fs::DirBuilderExt as _;
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(path)?;
-    Ok(())
-}
-
-pub fn make_executable(path: &Path) -> Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))?;
-    Ok(())
+    Ok(system::create_private_dir(path)?)
 }
 
 /// Replaces `path` in one step, readable only by the person.
 pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)?;
+    let mut file = system::open_private(&temporary)?;
     file.write_all(bytes)?;
     std::fs::rename(&temporary, path)?;
     Ok(())
@@ -252,11 +245,8 @@ pub fn resolve_inside(folder: &Path, relative: &str) -> Result<PathBuf> {
     if relative.is_empty() || !only_names {
         return Err(refused());
     }
-    let folder = folder.canonicalize()?;
-    let path = folder
-        .join(relative_path)
-        .canonicalize()
-        .map_err(|_| refused())?;
+    let folder = system::real_path(folder)?;
+    let path = system::real_path(folder.join(relative_path)).map_err(|_| refused())?;
     if !path.starts_with(&folder) {
         return Err(refused());
     }
@@ -265,10 +255,19 @@ pub fn resolve_inside(folder: &Path, relative: &str) -> Result<PathBuf> {
 
 /// `path` relative to `folder`, accepting an absolute path inside it.
 pub fn relative_to(folder: &Path, path: &str) -> Option<String> {
-    let folder = folder.canonicalize().ok()?;
-    let path = folder.join(path).canonicalize().ok()?;
-    let relative = path.strip_prefix(&folder).ok()?;
-    Some(relative.to_string_lossy().into_owned())
+    let folder = system::real_path(folder).ok()?;
+    let path = system::real_path(folder.join(path)).ok()?;
+    Some(written(path.strip_prefix(&folder).ok()?))
+}
+
+/// A path as the interface and the assistants write it: with `/` in every system.
+fn written(relative: &Path) -> String {
+    let relative = relative.to_string_lossy();
+    if MAIN_SEPARATOR == '/' {
+        relative.into_owned()
+    } else {
+        relative.replace(MAIN_SEPARATOR, "/")
+    }
 }
 
 /// Creates the file `relative` in `folder`, in a folder that exists. `None` when the file exists.
@@ -299,10 +298,13 @@ pub fn create_folder_inside(folder: &Path, relative: &str) -> Result<Option<()>>
 /// lead to one or out of the folder.
 pub fn place_inside(folder: &Path, relative: &str) -> Result<PathBuf> {
     let refused = || AppError::new(ErrorCode::NotFound, relative);
-    let folder = folder.canonicalize()?;
+    let folder = system::real_path(folder)?;
     let is_visible = |path: &Path| {
         path.components().all(|component| match component {
-            Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
+            Component::Normal(name) => {
+                let name = name.to_string_lossy();
+                !name.starts_with('.') && system::can_be_name(&name)
+            }
             Component::CurDir => true,
             _ => false,
         })
@@ -312,20 +314,12 @@ pub fn place_inside(folder: &Path, relative: &str) -> Result<PathBuf> {
         return Err(refused());
     };
     // Where it really is, without its links.
-    let parent = parent.canonicalize().map_err(|_| refused())?;
+    let parent = system::real_path(parent).map_err(|_| refused())?;
     let is_inside = parent.strip_prefix(&folder).is_ok_and(is_visible);
     if !is_visible(Path::new(relative)) || !is_inside {
         return Err(refused());
     }
     Ok(parent.join(name))
-}
-
-/// Opens only a path without links. The assistant can change the folder at any moment: once a
-/// path is checked, opening it can't lead anywhere else.
-pub fn without_links() -> OpenOptions {
-    let mut options = OpenOptions::new();
-    options.custom_flags(libc::O_NOFOLLOW_ANY | libc::O_NONBLOCK);
-    options
 }
 
 /// Reads a file of `folder` that has up to `max_bytes`.
@@ -382,22 +376,7 @@ pub fn copy_out(folder: &Path, relative: &str, target: &Path) -> Result<()> {
     let source = resolve_inside(folder, relative)?;
     let source = without_links().read(true).open(source)?;
     let target = File::create(target)?;
-    // With its marks: the one of what came from the internet makes the Mac ask before running it.
-    let what = libc::COPYFILE_DATA | libc::COPYFILE_XATTR;
-    // SAFETY: both files are open until it answers.
-    let answer = unsafe {
-        libc::fcopyfile(
-            source.as_raw_fd(),
-            target.as_raw_fd(),
-            std::ptr::null_mut(),
-            what,
-        )
-    };
-    if answer == 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error().into())
-    }
+    Ok(system::copy_with_marks(&source, &target)?)
 }
 
 /// Whether opening the file only shows it. An assistant can write any file, and the system runs
@@ -474,7 +453,7 @@ pub fn results_between(folder: &Path, from: i64, to: i64) -> Vec<String> {
         .filter(|(_, metadata)| metadata.is_file())
         .filter_map(|(path, metadata)| {
             // One that was moved here keeps its date: the second tells when it arrived.
-            let arrived = metadata.ctime() * 1000 + metadata.ctime_nsec() / 1_000_000;
+            let arrived = system::arrived_at(&folder.join(&path), &metadata);
             let changed_at = arrived.max(milliseconds(metadata.modified()));
             (from..=to)
                 .contains(&changed_at)
@@ -527,7 +506,7 @@ pub fn walk_results(folder: &Path) -> impl Iterator<Item = (String, Metadata)> {
             } else if metadata.is_file()
                 && let Ok(relative) = entry.path().strip_prefix(folder)
             {
-                files.push((relative.to_string_lossy().into_owned(), metadata));
+                files.push((written(relative), metadata));
                 is_empty = false;
             }
         }
@@ -536,7 +515,7 @@ pub fn walk_results(folder: &Path) -> impl Iterator<Item = (String, Metadata)> {
             && let Ok(relative) = directory.strip_prefix(folder)
             && let Ok(metadata) = directory.symlink_metadata()
         {
-            files.push((format!("{}/", relative.to_string_lossy()), metadata));
+            files.push((format!("{}/", written(relative)), metadata));
         }
     }
     files.into_iter()
@@ -561,7 +540,7 @@ pub fn visible_name(name: &str) -> Option<String> {
         .collect();
     // Hidden files configure programs.
     let cleaned = cleaned.trim().trim_start_matches('.').trim();
-    (!cleaned.is_empty()).then(|| cleaned.to_string())
+    (!cleaned.is_empty()).then(|| system::as_name(cleaned))
 }
 
 /// Creates `name` in the folder `inside`, or `name 2` and so on when it exists. `create` answers
@@ -612,7 +591,7 @@ pub fn write_instructions(folder: &Path, text: &str) -> Result<()> {
         .write(true)
         .create(true)
         .truncate(true)
-        .open(folder.canonicalize()?.join(INSTRUCTIONS_FILE))
+        .open(system::real_path(folder)?.join(INSTRUCTIONS_FILE))
         // The assistant could have replaced it with a link to another file.
         .map_err(|_| AppError::new(ErrorCode::InvalidFolder, INSTRUCTIONS_FILE))?;
     file.write_all(text.as_bytes())?;

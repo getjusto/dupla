@@ -25,6 +25,7 @@ import {RESULTS} from '../lib/references.ts'
 import {folderNames} from '../lib/results.ts'
 import {useResults} from '../lib/resultsStore.ts'
 import {matches} from '../lib/search.ts'
+import {keysText} from '../lib/system.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
 import {LinkItems} from '../menus/LinkItems.tsx'
 import {useCoverBrowser} from '../panel/coverBrowser.ts'
@@ -216,7 +217,7 @@ function Option({
         </span>
         {detail ? <span className="shrink-0 text-xs text-muted-foreground">{detail}</span> : null}
         {keys ? (
-          <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{keys}</kbd>
+          <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{keysText(keys)}</kbd>
         ) : null}
       </div>
     </ContextMenu>

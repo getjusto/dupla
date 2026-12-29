@@ -23,13 +23,19 @@ use objc2_web_kit::{
     WKSnapshotConfiguration, WKWebView,
 };
 use serde_json::Value;
-use tauri::Webview;
+use tauri::{Rect, Webview, WebviewWindow, WindowEvent};
 use tokio::sync::oneshot;
+use url::Url;
 use uuid::Uuid;
 
 use super::{Dialog, failed, recording};
 use crate::right_click;
 
+/// Safari's own: some sites refuse a browser they don't know.
+pub const USER_AGENT: Option<&str> = Some(
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) \
+     Version/26.0 Safari/605.1.15",
+);
 /// The world of the app's scripts, which the page can't see.
 const WORLD: &str = "dupla";
 /// Answered when the page doesn't have the app's functions yet.
@@ -43,7 +49,7 @@ const INTERRUPTED: isize = 102;
 static LIBRARY: LazyLock<String> = LazyLock::new(|| format!("{}; return ''", page_library()));
 
 /// Runs something with the WebKit view, on the main thread.
-pub(super) fn with_view(
+fn with_view(
     webview: &Webview,
     action: impl FnOnce(&WKWebView, MainThreadMarker) + Send + 'static,
 ) {
@@ -101,6 +107,26 @@ pub enum Move {
     Forward,
     Reload,
     Stop,
+}
+
+/// Goes to an address.
+pub fn load(webview: &Webview, url: Url) -> Result<(), String> {
+    webview.navigate(url).map_err(failed)
+}
+
+/// Gives a page its place and its size.
+pub fn set_bounds(webview: &Webview, bounds: Rect) -> tauri::Result<()> {
+    webview.set_bounds(bounds)
+}
+
+/// Puts a page on the screen.
+pub fn show(webview: &Webview) -> tauri::Result<()> {
+    webview.show()
+}
+
+/// Takes a page off the screen.
+pub fn hide(webview: &Webview) -> tauri::Result<()> {
+    webview.hide()
 }
 
 pub fn go(webview: &Webview, movement: Move) {
@@ -274,7 +300,7 @@ async fn encoded_picture(
 
 /// Takes a picture of what the page shows and answers what `read` finds in it, on the main
 /// thread.
-pub async fn picture<T: Send + 'static>(
+async fn picture<T: Send + 'static>(
     webview: &Webview,
     max_width: u32,
     read: impl FnOnce(Option<&NSImage>) -> T + Send + 'static,
@@ -314,6 +340,24 @@ fn encode(image: &NSImage, format: NSBitmapImageFileType) -> Option<Vec<u8>> {
     // SAFETY: no property needs a type.
     let data = unsafe { bitmap.representationUsingType_properties(format, &NSDictionary::new()) };
     Some(data?.to_vec())
+}
+
+/// Starts to record a tab. Answers whether it could.
+pub async fn start_recording(webview: &Webview, tab_id: &str) -> Result<bool, String> {
+    let id = tab_id.to_string();
+    let started = picture(webview, recording::MAX_WIDTH, move |image| {
+        image.is_some_and(|image| recording::start(&id, image))
+    });
+    started.await
+}
+
+/// Adds what the page shows now to its recording. Answers whether it goes on.
+pub async fn record_frame(webview: &Webview, tab_id: &str) -> bool {
+    let id = tab_id.to_string();
+    let goes_on = picture(webview, recording::MAX_WIDTH, move |image| {
+        image.is_none_or(|image| recording::add_frame(&id, image))
+    });
+    goes_on.await.unwrap_or(false)
 }
 
 /// Ends the recording of a tab and answers the video.
@@ -362,13 +406,15 @@ thread_local! {
     static APART: RefCell<Option<Retained<WKContentWorld>>> = const { RefCell::new(None) };
     /// Dialogs waiting for an answer, by tab. WebKit must be answered on the main thread.
     static DIALOGS: RefCell<HashMap<String, DialogAnswer>> = RefCell::default();
+    /// The windows of pages, by the address of their view.
+    static POPUPS: RefCell<HashMap<usize, WebviewWindow>> = RefCell::default();
 }
 
 fn listeners() -> std::sync::MutexGuard<'static, HashMap<usize, Listener>> {
     LISTENERS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(super) fn key(view: &WKWebView) -> usize {
+fn key(view: &WKWebView) -> usize {
     std::ptr::from_ref(view) as usize
 }
 
@@ -433,7 +479,7 @@ type Method = (Sel, Imp, &'static CStr);
 ///
 /// # Safety
 /// Each function must have the signature its types say.
-pub(super) unsafe fn add_methods(delegate: &AnyObject, methods: &[Method]) {
+unsafe fn add_methods(delegate: &AnyObject, methods: &[Method]) {
     let class = std::ptr::from_ref::<AnyClass>(delegate.class()).cast_mut();
     for (selector, function, types) in methods {
         // SAFETY: the class is registered, and `class_addMethod` changes nothing if it already
@@ -612,5 +658,48 @@ unsafe extern "C-unwind" fn did_fail(
         .map(|listener| Arc::clone(&listener.on_failure));
     if let Some(on_failure) = on_failure {
         on_failure(error.localizedDescription().to_string());
+    }
+}
+
+/// Closes the window that a page opened for itself when the page asks for it, once it finished.
+pub fn close_with_page(popup: WebviewWindow) {
+    let window = popup.clone();
+    with_view(window.as_ref(), move |view, _| {
+        let id = key(view);
+        popup.on_window_event(move |event| {
+            if matches!(event, WindowEvent::Destroyed) {
+                POPUPS.with_borrow_mut(|popups| popups.remove(&id));
+            }
+        });
+        POPUPS.with_borrow_mut(|popups| popups.insert(id, popup));
+        // SAFETY: as in `listen`.
+        unsafe {
+            if let Some(delegate) = view.UIDelegate() {
+                add_methods((*delegate).as_ref(), &[close_method()]);
+                view.setUIDelegate(None);
+                view.setUIDelegate(Some(&delegate));
+            }
+        }
+    });
+}
+
+fn close_method() -> Method {
+    // SAFETY: the method is called with the signature of its types, which the function has.
+    unsafe {
+        (
+            sel!(webViewDidClose:),
+            std::mem::transmute::<unsafe extern "C-unwind" fn(&AnyObject, Sel, &WKWebView), Imp>(
+                did_close,
+            ),
+            c"v@:@",
+        )
+    }
+}
+
+/// The page closed itself, once it finished.
+unsafe extern "C-unwind" fn did_close(_: &AnyObject, _: Sel, view: &WKWebView) {
+    let popup = POPUPS.with_borrow_mut(|popups| popups.remove(&key(view)));
+    if let Some(popup) = popup {
+        let _ = popup.close();
     }
 }

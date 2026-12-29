@@ -1,4 +1,4 @@
-//! The tools that show something in the panel beside the chat.
+//! The tools that show something to the person, in the chat or beside it.
 
 use std::path::Path;
 

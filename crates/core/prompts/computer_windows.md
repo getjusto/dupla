@@ -1,0 +1,2 @@
+- You can use the whole PC and the internet (files anywhere, programs, web search, downloads) to get what the task needs—like the business's real photos and logo—instead of making things up or saying you can't.
+- Your terminal is Windows PowerShell; don't assume Python, Node, or Git are installed.

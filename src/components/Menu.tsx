@@ -1,6 +1,7 @@
 import {Check, ChevronRight} from 'lucide-react'
 import {DropdownMenu} from 'radix-ui'
 import type {ReactNode} from 'react'
+import {keysText} from '../lib/system.ts'
 
 export const MENU =
   'animate-enter z-50 min-w-48 max-w-80 overflow-y-auto rounded-lg border border-zinc-950/10 bg-popover p-1 shadow-popup'
@@ -91,7 +92,9 @@ export function MenuItem({
       </div>
       {checked ? <Check className="size-4 shrink-0 text-muted-foreground" /> : null}
       {keys ? (
-        <kbd className="shrink-0 pl-3 font-sans text-xs text-muted-foreground">{keys}</kbd>
+        <kbd className="shrink-0 pl-3 font-sans text-xs text-muted-foreground">
+          {keysText(keys)}
+        </kbd>
       ) : null}
     </DropdownMenu.Item>
   )

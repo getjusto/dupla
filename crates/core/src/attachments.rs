@@ -7,9 +7,9 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::Path;
 use std::time::Duration;
 
-use crate::agents::process;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::files::{self, ATTACHMENTS_FOLDER, RESULTS_FOLDER};
+use crate::system::{self, NewPicture, PictureFormat};
 
 /// One that no message names yet can be in a message that is still being written.
 const UNUSED_AGE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -109,10 +109,11 @@ async fn convert(folder: &Path, relative: &str) -> Result<String> {
     let converted = create(folder, Some(inside), &format!("{stem}.jpg"), false)?;
     let original = files::resolve_inside(folder, relative)?;
     let target = files::resolve_inside(folder, &converted)?;
-    let mut command = process::clean_command("/usr/bin/sips", "/usr/bin:/bin".as_ref());
-    command.args(["-s", "format", "jpeg", "-s", "formatOptions", "90"]);
-    command.arg(&original).arg("--out").arg(&target);
-    if let Err(error) = process::run(command).await {
+    let new = NewPicture {
+        format: PictureFormat::Jpeg(90),
+        longest_side: None,
+    };
+    if let Err(error) = system::make_picture(&original, &target, new).await {
         tracing::warn!(%error, "Could not convert a photo: it goes as it is");
         std::fs::remove_file(target)?;
         return Ok(relative.to_string());

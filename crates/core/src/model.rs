@@ -470,7 +470,7 @@ impl From<AppError> for StoredError {
     }
 }
 
-/// What the panel beside the chat can show.
+/// What the assistant can show, in the chat or beside it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",

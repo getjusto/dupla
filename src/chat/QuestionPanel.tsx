@@ -69,10 +69,12 @@ export function QuestionPanel({pending}: {pending: PendingQuestion}) {
       }
     >
       <section
+        key={question.id}
         aria-label={question.header || question.question}
-        className="flex flex-col gap-2.5 border-b border-border/70 px-4 pt-3 pb-3.5"
+        // In a low window, where to answer stays below it.
+        className="flex max-h-[55vh] flex-col gap-2.5 overflow-y-auto border-b border-border/70 px-4 pt-3 pb-3.5"
       >
-        <div className="flex items-start gap-1">
+        <div className="flex shrink-0 items-start gap-1">
           <div className="min-w-0 flex-1 pt-1">
             {isCollapsed ? (
               <p className="truncate text-sm font-medium">{question.question}</p>
@@ -99,10 +101,9 @@ export function QuestionPanel({pending}: {pending: PendingQuestion}) {
         {isCollapsed || !question.options.length ? null : (
           // biome-ignore lint/a11y/useSemanticElements: a fieldset can't have this layout
           <div
-            key={question.id}
             role="group"
             aria-label={question.question}
-            className="-m-0.5 flex max-h-[45vh] flex-col gap-1.5 overflow-y-auto p-0.5"
+            className="flex shrink-0 flex-col gap-1.5"
           >
             {question.options.map(({label, description, preview}, position) => {
               const isChosen = !answer.custom.trim() && answer.chosen.includes(label)
@@ -126,7 +127,7 @@ export function QuestionPanel({pending}: {pending: PendingQuestion}) {
                         </span>
                       ) : null}
                     </span>
-                    {position < MAX_SHORTCUTS ? <Kbd>⌥{position + 1}</Kbd> : null}
+                    {position < MAX_SHORTCUTS ? <Kbd>{`⌥${position + 1}`}</Kbd> : null}
                   </button>
                   {preview ? (
                     <Markdown

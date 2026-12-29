@@ -110,6 +110,18 @@ pub fn copy_to(paths: &[PathBuf], folder: &Path) -> Result<Vec<String>> {
         .collect()
 }
 
+/// Puts a file or a folder in the Trash. Answers where it is there.
+pub fn trash(path: &Path) -> Result<PathBuf> {
+    let mut place = None;
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url_of(path), Some(&mut place))
+        .map_err(AppError::internal)?;
+    let place = place.and_then(|place| place.path());
+    place
+        .map(|place| PathBuf::from(place.to_string()))
+        .ok_or_else(|| AppError::internal("the Trash didn't say where it put it"))
+}
+
 /// Leaves files in the clipboard, to paste them in Finder, a mail or a chat.
 pub fn copy(paths: &[PathBuf]) -> Result<()> {
     let clipboard = NSPasteboard::generalPasteboard();

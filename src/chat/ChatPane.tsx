@@ -90,10 +90,7 @@ export function ChatPane({onSetUpAgent}: {onSetUpAgent: () => void}) {
       },
       openFiles: folder => panel.openFiles(chatId, folder),
       openPage: url => panel.openPage(chatId, url),
-      openView: (id, view) =>
-        view.kind === 'website'
-          ? panel.openPage(chatId, view.url)
-          : panel.openView(chatId, id, view),
+      openView: (id, view) => panel.openView(chatId, id, view),
     }),
     [chatId, workspace.id],
   )

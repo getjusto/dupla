@@ -3,6 +3,7 @@ import {Dialog as RadixDialog} from 'radix-ui'
 import type {ReactNode} from 'react'
 import {IconButton} from '../components/Button.tsx'
 import {CONTENT, OVERLAY} from '../components/Dialog.tsx'
+import {ignoreWindowBar} from '../components/WindowBar.tsx'
 import {copy} from '../copy.ts'
 import {useApp} from '../lib/appState.ts'
 import {useCoverBrowser} from '../panel/coverBrowser.ts'
@@ -47,6 +48,7 @@ export function SettingsDialog({
         <RadixDialog.Overlay className={OVERLAY} />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onInteractOutside={ignoreWindowBar}
           className={`${CONTENT} h-136 max-w-3xl flex-row! overflow-hidden`}
         >
           <div className="flex w-52 shrink-0 flex-col gap-4 bg-canvas p-3">

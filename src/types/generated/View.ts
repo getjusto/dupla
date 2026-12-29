@@ -5,7 +5,7 @@ import type { Metric } from "./Metric";
 import type { Table } from "./Table";
 
 /**
- * What the panel beside the chat can show.
+ * What the assistant can show, in the chat or beside it.
  */
 export type View = { "kind": "website", title: string, url: string, } | { "kind": "table", title: string, columns: Array<string>, rows: Array<Array<string>>, } | { "kind": "comparison", title: string, rows: Array<ComparisonRow>, } | { "kind": "report", title: string, metrics: Array<Metric>, chart: Chart | null, table: Table | null, } | { "kind": "file", title: string, 
 /**

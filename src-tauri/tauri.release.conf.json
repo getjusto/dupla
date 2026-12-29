@@ -1,7 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "signCommand": {"cmd": "node", "args": ["../scripts/sign-windows.ts", "%1"]}
+    }
   },
   "plugins": {
     "updater": {

@@ -2,7 +2,7 @@
   {
     "name": "show_table",
     "title": "Show a table",
-    "description": "Display a structured table in the panel for the person to review (for example, a parsed menu, product catalog, or audit). Accepts up to 1000 rows; for larger datasets, save a file in out/ and call show_file instead.",
+    "description": "Display a structured table in the chat for the person to review (for example, a parsed menu, product catalog, or audit). Accepts up to 1000 rows; for larger datasets, save a file in out/ and call show_file instead.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -40,7 +40,7 @@
   {
     "name": "show_comparison",
     "title": "Show a comparison",
-    "description": "Display a before-and-after comparison in the panel before applying edits to multiple items, prices, settings, or copy. Accepts up to 1000 rows; for larger changes, save a file in out/ and call show_file instead.",
+    "description": "Display a before-and-after comparison in the chat before applying edits to multiple items, prices, settings, or copy. Accepts up to 1000 rows; for larger changes, save a file in out/ and call show_file instead.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -83,13 +83,13 @@
   {
     "name": "show_report",
     "title": "Show a report",
-    "description": "Display a visual report in the panel with KPI figures, a chart, and/or a detail table. Provide at least one of metrics, chart, or table.",
+    "description": "Display a visual report in the chat with KPI figures, a chart, and/or a detail table. Provide at least one of metrics, chart, or table.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "title": {
           "type": "string",
-          "description": "Report title shown in the panel header."
+          "description": "Report title shown at the top."
         },
         "metrics": {
           "type": "array",

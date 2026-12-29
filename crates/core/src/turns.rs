@@ -24,7 +24,7 @@ use crate::model::{
 use crate::programs::ProjectProgram;
 use crate::projects;
 use crate::store::{ChatRecord, ConversationRecord, Store, now_ms};
-use crate::versions::{Snapshot, Versions};
+use crate::versions::{self, Snapshot, Versions};
 use crate::{app_tools, files, instructions, markdown, text};
 
 const MAX_TITLE_CHARS: usize = 60;
@@ -315,6 +315,7 @@ impl Turns {
             }
             let milliseconds = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
             let after = keep_versions(&versions).await;
+            let files = versions::changed(&before, &after);
             // It reads the files that look the same: apart from the rest too.
             let compared = tokio::task::spawn_blocking(move || versions.removed(&before, &after));
             let mut removed = compared.await.unwrap_or_default();
@@ -324,7 +325,7 @@ impl Turns {
                 was_stopped,
                 was_interrupted: false,
                 removed,
-                files: files::results_between(&turn.folder, started_at, i64::MAX),
+                files,
             };
             record(&core, &chat.id, done);
             tell_end(&core, &chat.id);

@@ -1,5 +1,9 @@
 /** Every text of the interface, in Spanish. */
+import {isWindows} from './lib/system.ts'
 import type {ErrorCode} from './types/index.ts'
+
+/** What changes with the names that each system gives to its things. */
+const inEach = (mac: string, windows: string) => (isWindows ? windows : mac)
 
 export const copy = {
   appName: 'Dupla',
@@ -17,6 +21,14 @@ export const copy = {
     undo: 'Deshacer',
     clear: 'Borrar',
     gotIt: 'Entendido',
+  },
+
+  /** The buttons of the window, named as Windows does. */
+  window: {
+    minimize: 'Minimizar',
+    maximize: 'Maximizar',
+    restore: 'Restaurar',
+    close: 'Cerrar',
   },
 
   /** The next version of the app. */
@@ -59,8 +71,10 @@ export const copy = {
     source: 'Origen',
     program: 'Programa',
     mcpServers: 'Servidores MCP',
-    trust:
+    trust: inEach(
       'Si incluye un programa, este solo puede usar internet y la carpeta de este proyecto, nada más de tu Mac. Agrégalo solo si reconoces la dirección.',
+      'Si incluye un programa, este solo puede usar internet y la carpeta de este proyecto, nada más de tu PC. Agrégalo solo si reconoces la dirección.',
+    ),
     accept: 'Agregar proyecto',
     /** Each step while it waits or runs, and once it ended. */
     steps: {
@@ -85,7 +99,10 @@ export const copy = {
     disconnectedBody: (provider: string) =>
       `El asistente no puede ver ni cambiar nada en ${provider} hasta que lo conectes.`,
     local: 'Proyecto local',
-    localBody: 'Este proyecto vive en tu Mac y no depende de ninguna plataforma externa.',
+    localBody: inEach(
+      'Este proyecto vive en tu Mac y no depende de ninguna plataforma externa.',
+      'Este proyecto vive en tu PC y no depende de ninguna plataforma externa.',
+    ),
     nameLabel: 'Nombre',
     adminUrlLabel: 'Panel o administrador',
     siteUrlLabel: 'Sitio web',
@@ -409,7 +426,8 @@ export const copy = {
   /** What the cards of the chat say of what they open. */
   views: {
     report: 'Reporte',
-    changes: (count: number) => (count === 1 ? '1 cambio' : `${count} cambios`),
+    /** Of a long table: there are always several. */
+    seeRows: (count: number) => `Ver las ${count} filas`,
     more: (count: number) => (count === 1 ? 'y 1 más' : `y ${count} más`),
   },
 
@@ -483,7 +501,8 @@ export const copy = {
     moreModels: 'Ver más modelos',
     fewerModels: 'Ver menos',
     setUp: 'Configurar asistentes',
-    inactive: (agent: string) => `${agent} no está activo en este Mac.`,
+    inactive: (agent: string) =>
+      inEach(`${agent} no está activo en este Mac.`, `${agent} no está activo en tu PC.`),
     efforts: {
       none: 'Ninguno',
       minimal: 'Mínimo',
@@ -528,7 +547,7 @@ export const copy = {
     openInTab: 'Abrir en otra pestaña',
     addToMessage: 'Agregar al mensaje',
     saveCopy: 'Guardar como…',
-    reveal: 'Mostrar en Finder',
+    reveal: inEach('Mostrar en Finder', 'Mostrar en el Explorador de archivos'),
     openFile: 'Abrir con su aplicación',
     fileOptions: 'Opciones del archivo',
     cannotShow: 'Este tipo de archivo no se puede ver aquí.',
@@ -539,7 +558,10 @@ export const copy = {
 
   files: {
     askForChange: 'Pedir un cambio',
-    dragName: 'Arrástralo al mensaje, a Finder o a otra app',
+    dragName: inEach(
+      'Arrástralo al mensaje, a Finder o a otra app',
+      'Arrástralo al mensaje, al Explorador de archivos o a otra app',
+    ),
     previous: 'Archivo anterior',
     next: 'Archivo siguiente',
     zoomIn: 'Acercar',
@@ -568,9 +590,11 @@ export const copy = {
     copy: 'Copiar',
     copied: (count: number) => (count === 1 ? 'Archivo copiado' : `${count} archivos copiados`),
     share: 'Compartir…',
-    remove: 'Mover a la Papelera',
+    remove: inEach('Mover a la Papelera', 'Mover a la Papelera de reciclaje'),
     removed: (count: number) =>
-      count === 1 ? 'Movido a la Papelera' : `${count} movidos a la Papelera`,
+      count === 1
+        ? inEach('Movido a la Papelera', 'Movido a la Papelera de reciclaje')
+        : inEach(`${count} movidos a la Papelera`, `${count} movidos a la Papelera de reciclaje`),
     copying: (count: number) => (count === 1 ? 'Copiando…' : `Copiando ${count} archivos…`),
     left: (count: number, folder: string) =>
       count === 1 ? `Guardado en ${folder}` : `${count} guardados en ${folder}`,
@@ -579,7 +603,10 @@ export const copy = {
     more: 'Más opciones',
     newFolder: 'Nueva carpeta',
     add: 'Agregar archivos…',
-    dragTip: 'Arrastra un archivo al mensaje, a una carpeta o a cualquier app de tu Mac.',
+    dragTip: inEach(
+      'Arrastra un archivo al mensaje, a una carpeta o a cualquier app de tu Mac.',
+      'Arrastra un archivo al mensaje, a una carpeta o a cualquier app de tu PC.',
+    ),
     opening: 'Abriendo…',
     reading: (part: string) => `Abriendo… ${part}`,
     dropHere: 'Arrastra tus archivos aquí o elígelos',
@@ -727,9 +754,14 @@ export const copy = {
 
   agents: {
     title: '¿Qué asistente quieres usar?',
-    subtitle: 'Funciona con la sesión que ya tienes en este Mac.',
-    autoReview:
+    subtitle: inEach(
+      'Funciona con la sesión que ya tienes en este Mac.',
+      'Funciona con la sesión que ya tienes en tu PC.',
+    ),
+    autoReview: inEach(
       'Modo automático: el asistente puede usar los archivos y programas de tu Mac e internet. El modelo revisa sus propias acciones, así que puede equivocarse.',
+      'Modo automático: el asistente puede usar los archivos y programas de tu PC e internet. El modelo revisa sus propias acciones, así que puede equivocarse.',
+    ),
     names: {codex: 'Codex', claude: 'Claude Code'},
     makers: {codex: 'OpenAI', claude: 'Anthropic'},
     activate: 'Activar',
@@ -743,7 +775,10 @@ export const copy = {
       authorize: (agent: string, maker: string) =>
         `Se abre el navegador una sola vez para autorizar con ${maker}. Esa sesión también sirve para ${agent} fuera de Dupla.`,
       expired: (agent: string, maker: string) =>
-        `La sesión de ${agent} en este Mac venció. Se abre el navegador para renovarla con tu cuenta de ${maker}.`,
+        inEach(
+          `La sesión de ${agent} en este Mac venció. Se abre el navegador para renovarla con tu cuenta de ${maker}.`,
+          `La sesión de ${agent} en tu PC venció. Se abre el navegador para renovarla con tu cuenta de ${maker}.`,
+        ),
     },
     versions: {
       current: (version: string) => `Versión ${version}`,
@@ -796,8 +831,10 @@ export const copy = {
       'Somos una panadería de barrio. Escribe cercano y sin signos de exclamación…',
     remove: 'Quitar proyecto',
     removeTitle: (name: string) => `¿Quitar ${name}?`,
-    removeBody:
+    removeBody: inEach(
       'Se cerrará el acceso y se borrarán sus conversaciones de la app. Los archivos que creó el asistente se moverán a la Papelera.',
+      'Se cerrará el acceso y se borrarán sus conversaciones de la app. Los archivos que creó el asistente se moverán a la Papelera de reciclaje.',
+    ),
   },
 
   /** What the person can bring back, in the settings. */
@@ -815,7 +852,10 @@ export const copy = {
   trouble: {
     part: 'No se pudo mostrar esto',
     start: 'No se pudieron abrir tus proyectos',
-    startBody: 'Tus chats y archivos siguen en este Mac.',
+    startBody: inEach(
+      'Tus chats y archivos siguen en este Mac.',
+      'Tus chats y archivos siguen en tu PC.',
+    ),
     recoveredTitle: 'Recuperamos una copia de tus datos',
     recoveredBody: (moment: string) =>
       `Los datos de la app estaban dañados, así que volvimos a la copia de ${moment}. Puede faltar lo que hiciste después. Tus archivos están completos.`,
@@ -824,7 +864,10 @@ export const copy = {
   openAccess: {
     title: 'El acceso puede seguir abierto',
     body: (provider: string) =>
-      `Borramos el acceso de este Mac, pero ${provider} no confirmó el cierre. Ciérralo directamente allá.`,
+      inEach(
+        `Borramos el acceso de este Mac, pero ${provider} no confirmó el cierre. Ciérralo directamente allá.`,
+        `Borramos el acceso de tu PC, pero ${provider} no confirmó el cierre. Ciérralo directamente allá.`,
+      ),
     action: (provider: string) => `Abrir ${provider}`,
   },
 
@@ -842,26 +885,39 @@ export const copy = {
     programInstallFailed:
       'No se pudo instalar el programa. Revisa tu conexión a internet e inténtalo de nuevo.',
     invalidFolder: 'No se pudo crear la carpeta del proyecto. Revisa el espacio de tu disco.',
-    fileTooLarge: 'El archivo es muy grande para verlo aquí. Ábrelo desde Finder.',
-    attachmentFailed:
+    fileTooLarge: inEach(
+      'El archivo es muy grande para verlo aquí. Ábrelo desde Finder.',
+      'El archivo es muy grande para verlo aquí. Ábrelo desde el Explorador de archivos.',
+    ),
+    attachmentFailed: inEach(
       'No se pudo agregar el archivo. Revisa que se pueda abrir y que haya espacio en tu Mac.',
+      'No se pudo agregar el archivo. Revisa que se pueda abrir y que haya espacio en tu PC.',
+    ),
     nameTaken: 'Ese nombre ya está en uso. Elige otro.',
-    instructionsTooLong:
+    instructionsTooLong: inEach(
       'Este archivo es demasiado largo para editarlo aquí y el asistente solo lee el comienzo. Ábrelo desde Finder para acortarlo.',
+      'Este archivo es demasiado largo para editarlo aquí y el asistente solo lee el comienzo. Ábrelo desde el Explorador de archivos para acortarlo.',
+    ),
     providerUnreachable:
       'No pudimos conectarnos con la plataforma. Revisa tu conexión a internet e inténtalo de nuevo.',
     signInTimedOut: 'Pasó demasiado tiempo sin completar la autorización. Inténtalo de nuevo.',
     signInFailed: 'No se completó la autorización. Inténtalo de nuevo.',
-    agentNotInstalled:
+    agentNotInstalled: inEach(
       'No se pudo responder porque el asistente no está instalado en este Mac. Actívalo en Configuración.',
-    agentOutdated:
+      'No se pudo responder porque el asistente no está instalado en tu PC. Actívalo en Configuración.',
+    ),
+    agentOutdated: inEach(
       'No se pudo responder porque la versión del asistente en este Mac es antigua. Actívalo en Configuración para actualizarlo.',
+      'No se pudo responder porque la versión del asistente en tu PC es antigua. Actívalo en Configuración para actualizarlo.',
+    ),
     agentInstallFailed:
       'No se pudo completar la instalación. Revisa tu conexión a internet e inténtalo de nuevo.',
     agentNotSignedIn:
       'No se pudo responder porque falta autorizar el asistente o su sesión venció. Actívalo en Configuración.',
-    agentFolderNotFound:
+    agentFolderNotFound: inEach(
       'Esa ruta no es una carpeta de este Mac. Revisa que esté bien escrita y que la carpeta exista.',
+      'Esa ruta no es una carpeta de tu PC. Revisa que esté bien escrita y que la carpeta exista.',
+    ),
     agentFailed:
       'El asistente se detuvo antes de terminar. Envía tu mensaje de nuevo para reintentar.',
     usageLimitReached:

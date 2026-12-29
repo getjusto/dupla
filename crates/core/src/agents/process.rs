@@ -11,13 +11,10 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
 use super::install::Program;
 use crate::error::{AppError, ErrorCode, Result};
+use crate::system::{self, ProcessGroup};
 
 const MAX_KEPT_TEXT: usize = 4000;
 const EXIT_TIMEOUT: Duration = Duration::from_secs(3);
-
-/// The process group of a program, which ends with it when this is dropped.
-#[derive(Debug)]
-struct ProcessGroup(Option<i32>);
 
 /// A program that exchanges one JSON message per line. Its whole process group ends when this
 /// is dropped.
@@ -25,7 +22,8 @@ struct ProcessGroup(Option<i32>);
 pub struct JsonProcess {
     group: ProcessGroup,
     child: Child,
-    stdin: ChildStdin,
+    /// `None` once there is nothing else to say.
+    stdin: Option<ChildStdin>,
     lines: Lines<BufReader<ChildStdout>>,
     errors: tokio::task::JoinHandle<String>,
 }
@@ -38,7 +36,7 @@ pub fn command(program: &Program) -> Command {
 pub fn clean_command(program: impl AsRef<OsStr>, search_path: &OsStr) -> Command {
     let mut command = Command::new(program);
     command.env_clear().env("PATH", search_path);
-    for name in ["HOME", "USER", "LOGNAME", "SHELL", "LANG", "TZ"] {
+    for name in system::BASIC_VARIABLES {
         if let Some(value) = std::env::var_os(name) {
             command.env(name, value);
         }
@@ -69,7 +67,7 @@ pub async fn run_with_page(
         on_page(&page);
     }
     let status = child.wait().await?;
-    group.0 = None;
+    group.release();
     // Something it left running, such as an update, could keep the pipes open.
     let printed = tokio::time::timeout(EXIT_TIMEOUT, async { tokio::join!(output, errors) });
     let printed = match printed.await {
@@ -88,10 +86,10 @@ pub async fn run_with_page(
 }
 
 fn spawn(command: &mut Command) -> Result<Child> {
+    ProcessGroup::prepare(command);
     command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .process_group(0)
         .kill_on_drop(true)
         .spawn()
         .map_err(|error| AppError::new(ErrorCode::AgentFailed, error.to_string()))
@@ -132,31 +130,6 @@ fn web_address(text: &str) -> Option<String> {
     Some(text[start..start + end].to_string())
 }
 
-impl ProcessGroup {
-    /// The group [`spawn`] created for `child`.
-    fn of(child: &Child) -> Self {
-        Self(child.id().and_then(|id| i32::try_from(id).ok()))
-    }
-
-    fn signal(&self, signal: libc::c_int) {
-        if let Some(group) = self.0 {
-            // SAFETY: `killpg` only takes integers. The group is the one created in `spawn`.
-            unsafe { libc::killpg(group, signal) };
-        }
-    }
-
-    fn kill(&mut self) {
-        self.signal(libc::SIGKILL);
-        self.0 = None;
-    }
-}
-
-impl Drop for ProcessGroup {
-    fn drop(&mut self) {
-        self.kill();
-    }
-}
-
 impl JsonProcess {
     pub fn spawn(mut command: Command) -> Result<Self> {
         let mut child = spawn(command.stdin(Stdio::piped()))?;
@@ -164,7 +137,7 @@ impl JsonProcess {
         let stderr = child.stderr.take().ok_or_else(no_pipes)?;
         Ok(Self {
             group: ProcessGroup::of(&child),
-            stdin: child.stdin.take().ok_or_else(no_pipes)?,
+            stdin: Some(child.stdin.take().ok_or_else(no_pipes)?),
             lines: BufReader::new(stdout).lines(),
             child,
             errors: tokio::spawn(keep_end(stderr, None)),
@@ -175,8 +148,10 @@ impl JsonProcess {
         let mut line = serde_json::to_vec(message)?;
         line.push(b'\n');
         // If the program ended, its own error explains it better: `next` will report it.
-        let _ = self.stdin.write_all(&line).await;
-        let _ = self.stdin.flush().await;
+        if let Some(stdin) = &mut self.stdin {
+            let _ = stdin.write_all(&line).await;
+            let _ = stdin.flush().await;
+        }
         Ok(())
     }
 
@@ -206,7 +181,11 @@ impl JsonProcess {
 
     /// Asks the program to stop, as Ctrl+C does, and gives it a moment to save its work.
     pub async fn interrupt(&mut self) {
-        self.group.signal(libc::SIGINT);
+        self.group.interrupt();
+        // Where there is no signal, it ends when nobody can say anything else to it.
+        if cfg!(windows) {
+            self.stdin = None;
+        }
         let exit = async {
             // Reading keeps a full pipe from blocking it.
             while let Ok(Some(_)) = self.lines.next_line().await {}

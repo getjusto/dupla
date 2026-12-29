@@ -47,7 +47,7 @@ export function ModelPicker({onSetUp, ...props}: ModelPickerProps) {
         <button
           type="button"
           title={copy.models.choose}
-          className="inline-flex h-8 max-w-64 items-center gap-1.5 rounded-full bg-canvas pr-2.5 pl-3 text-sm hover:bg-zinc-200/80 data-[state=open]:bg-zinc-200/80"
+          className="inline-flex h-8 max-w-64 min-w-0 items-center gap-1.5 rounded-full bg-canvas pr-2.5 pl-3 text-sm hover:bg-zinc-200/80 data-[state=open]:bg-zinc-200/80"
         >
           <span className="truncate font-medium">
             {model?.name ?? copy.models.agents[choice.agent]}

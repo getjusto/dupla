@@ -233,7 +233,7 @@ function AddressBar({tab, isAssistantHere}: {tab: BrowserTab; isAssistantHere: b
         onKeyDown={event => {
           if (event.key === 'Escape') event.currentTarget.blur()
         }}
-        className={`h-7 w-full truncate rounded-lg bg-canvas px-3 text-sm select-text placeholder:text-muted-foreground hover:bg-accent focus:bg-card aria-invalid:text-error-foreground ${tab.url && !isWriting ? 'text-transparent' : ''}`}
+        className={`h-7 w-full truncate rounded-lg bg-canvas px-3 text-sm select-text placeholder:text-muted-foreground hover:bg-accent focus:bg-card aria-invalid:text-error-foreground ${tab.url && !isWriting ? 'text-transparent selection:bg-transparent selection:text-transparent' : ''}`}
       />
       {tab.url && !isWriting ? (
         <ReadableAddress url={tab.url} isAssistantHere={isAssistantHere} />

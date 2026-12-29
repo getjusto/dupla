@@ -9,8 +9,19 @@ import {TableItems} from '../menus/TableItems.tsx'
 import type {ComparisonRow, Table} from '../types/index.ts'
 
 const HEAD =
-  'sticky top-0 bg-card py-2 pr-4 text-left font-medium whitespace-nowrap text-muted-foreground shadow-[0_1px] shadow-border last:pr-0'
+  'sticky top-0 bg-card py-2 pr-4 text-left font-medium whitespace-nowrap text-muted-foreground inset-shadow-[0_-1px] inset-shadow-border last:pr-0'
 const CELL = 'border-b border-zinc-950/6 py-2 pr-4 align-top wrap-anywhere last:pr-0'
+
+/** A text up to here is never cut in two lines. */
+const SHORT_TEXT = 20
+
+/**
+ * Without a width, the longest column leaves the others with so little that their words break in
+ * the middle. A table that doesn't fit then moves sideways.
+ */
+function widthOf(text: string): string {
+  return text.length > SHORT_TEXT ? 'min-w-40' : 'whitespace-nowrap'
+}
 
 const words = new Intl.Collator('es', {numeric: true, sensitivity: 'base'})
 
@@ -26,9 +37,12 @@ export function DataTable({
   columns,
   rows,
   search = '',
+  limit,
 }: Table & {
   /** Stands out in the cells. */
   search?: string
+  /** Draws only the first ones, in the order they are seen. */
+  limit?: number | undefined
 }) {
   const [order, setOrder] = useState<Order | null>(null)
   /** Of the columns that only have them, by row. They line up on the right. */
@@ -53,6 +67,7 @@ export function DataTable({
     return places.flatMap(place => (rows[place] ? [rows[place]] : []))
   }, [rows, order, numbers])
   const {shown, more} = useGrowing(rows, sorted.length, STEP)
+  const isGrowing = limit === undefined && shown < sorted.length
   const align = (column: number) => (numbers[column] ? 'text-right' : '')
 
   /** Numbers start with the largest, and the third time the table is as it came. */
@@ -109,18 +124,18 @@ export function DataTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.slice(0, shown).map((row, index) => (
+          {sorted.slice(0, limit ?? shown).map((row, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: two rows can be the same
             <tr key={index} className="hover:bg-canvas/60">
               {row.map((cell, column) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: the columns never move
-                <td key={column} className={`${CELL} ${align(column)}`}>
+                <td key={column} className={`${CELL} ${widthOf(cell)} ${align(column)}`}>
                   <Found text={cell} search={search} className="rounded-xs bg-amber-200" />
                 </td>
               ))}
             </tr>
           ))}
-          {shown < sorted.length ? (
+          {isGrowing ? (
             <tr ref={more}>
               <td colSpan={columns.length} className="h-10" />
             </tr>
@@ -131,7 +146,14 @@ export function DataTable({
   )
 }
 
-export function ComparisonTable({rows}: {rows: ComparisonRow[]}) {
+export function ComparisonTable({
+  rows,
+  limit,
+}: {
+  rows: ComparisonRow[]
+  /** Draws only the first ones. */
+  limit?: number | undefined
+}) {
   return (
     <ContextMenu
       isPart
@@ -158,15 +180,15 @@ export function ComparisonTable({rows}: {rows: ComparisonRow[]}) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({name, before, after}, index) => (
+          {rows.slice(0, limit).map(({name, before, after}, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: two rows can have the same name
             <tr key={index}>
-              <th scope="row" className={`${CELL} text-left font-medium`}>
+              <th scope="row" className={`${CELL} ${widthOf(name)} text-left font-medium`}>
                 {name}
               </th>
-              <td className={`${CELL} text-muted-foreground`}>{before}</td>
+              <td className={`${CELL} ${widthOf(before)} text-muted-foreground`}>{before}</td>
               <td
-                className={`${CELL} ${before === after ? 'text-muted-foreground' : 'font-medium'}`}
+                className={`${CELL} ${widthOf(after)} ${before === after ? 'text-muted-foreground' : 'font-medium'}`}
               >
                 {after}
               </td>

@@ -1,6 +1,6 @@
 //! The programs of the projects. The app installs them with a Node of its own, because people
-//! don't have one, and always runs them closed in their project with macOS's sandbox: whoever
-//! writes a project file chooses this program, so it can't reach anything else of the person.
+//! don't have one, and always runs them closed in their project (`enclosure`): whoever writes a
+//! project file chooses this program, so it can't reach anything else of the person.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -11,30 +11,50 @@ use sha2::{Digest as _, Sha256};
 
 use crate::agents::process;
 use crate::core::Core;
+use crate::enclosure::{self, Enclosure};
 use crate::error::{AppError, ErrorCode, Result};
 use crate::files::{self, ProjectDir};
 use crate::http;
 use crate::project_file::{Cli, HOME_PLACEHOLDER};
+use crate::system::{self, LIST_SEPARATOR};
 
 const NODE_VERSION: &str = "26.15.1";
-#[cfg(target_arch = "aarch64")]
+/// The name of the build for this computer, and its hash.
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const NODE: (&str, &str) = (
     "darwin-arm64",
     "6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20",
 );
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 const NODE: (&str, &str) = (
     "darwin-x64",
     "ebe87985d5839d0a8e44eadaab59b7beb8c06e5f76edd492c3f00c4859311fc9",
 );
+#[cfg(all(windows, target_arch = "aarch64"))]
+const NODE: (&str, &str) = (
+    "win-arm64",
+    "41319cc1ed09ff2ec785fcc23343867d03e9479c5ebed3546a7fa50fb220729a",
+);
+#[cfg(all(windows, target_arch = "x86_64"))]
+const NODE: (&str, &str) = (
+    "win-x64",
+    "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
+);
+/// How each system packs it, and where it has what the app runs.
+const NODE_ARCHIVE: &str = if cfg!(windows) { "zip" } else { "tar.xz" };
+const NODE_PROGRAM: &str = if cfg!(windows) {
+    "node.exe"
+} else {
+    "bin/node"
+};
+const NPM: &str = if cfg!(windows) {
+    "node_modules/npm/bin/npm-cli.js"
+} else {
+    "lib/node_modules/npm/bin/npm-cli.js"
+};
 const MAX_NODE_BYTES: usize = 80 * 1024 * 1024;
 const NODE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const REGISTRY: &str = "https://registry.npmjs.org";
-const SYSTEM_PATH: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
-const SANDBOX: &str = "/usr/bin/sandbox-exec";
-/// What the program can do, in the language of macOS's sandbox.
-const RULES: &str = include_str!("program.sb");
-
 /// Two projects can ask for the same thing at once.
 static INSTALLING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -59,7 +79,7 @@ fn runtime_dir(core: &Core) -> PathBuf {
 }
 
 fn node(core: &Core) -> PathBuf {
-    runtime_dir(core).join("bin/node")
+    runtime_dir(core).join(NODE_PROGRAM)
 }
 
 /// Downloads the app's Node, if it isn't here.
@@ -71,7 +91,7 @@ pub async fn install_runtime(core: &Core) -> Result<()> {
     }
     let (_, expected) = NODE;
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    let url = format!("https://nodejs.org/dist/v{NODE_VERSION}/{name}.tar.xz");
+    let url = format!("https://nodejs.org/dist/v{NODE_VERSION}/{name}.{NODE_ARCHIVE}");
     let response = core.http.get(url).timeout(NODE_TIMEOUT).send().await;
     let response = response.map_err(http::unreachable)?;
     let bytes = http::read_success(response, MAX_NODE_BYTES).await?;
@@ -79,10 +99,12 @@ pub async fn install_runtime(core: &Core) -> Result<()> {
         return Err(failed("the Node that arrived isn't the expected one"));
     }
     let new = Unfinished::new(&core.paths.runtimes())?;
-    let archive = new.0.join("node.tar.xz");
+    let archive = new.0.join(format!("node.{NODE_ARCHIVE}"));
     tokio::fs::write(&archive, &bytes).await?;
-    let mut command = process::clean_command("/usr/bin/tar", SYSTEM_PATH.as_ref());
-    command.arg("-xJf").arg(&archive).arg("-C").arg(&new.0);
+    // The one of the system knows how each archive is packed.
+    let tar = system::system_folders()[0].join("tar");
+    let mut command = process::clean_command(tar, &system::system_path());
+    command.arg("-xf").arg(&archive).arg("-C").arg(&new.0);
     process::run(command).await.map_err(failed)?;
     std::fs::rename(new.0.join(&*name), &folder)?;
     Ok(())
@@ -105,7 +127,7 @@ pub async fn install(core: &Core, cli: &Cli) -> Result<()> {
     }
     let new = Unfinished::new(&core.paths.packages())?;
     let node = node(core);
-    let npm = runtime_dir(core).join("lib/node_modules/npm/bin/npm-cli.js");
+    let npm = runtime_dir(core).join(NPM);
     let mut command = process::clean_command(&node, &search_path(&node));
     command
         .arg(npm)
@@ -118,7 +140,7 @@ pub async fn install(core: &Core, cli: &Cli) -> Result<()> {
         .arg(&cli.package)
         .current_dir(&new.0)
         // The person's own settings can point to another registry.
-        .env("npm_config_userconfig", "/dev/null")
+        .env("npm_config_userconfig", system::NO_FILE)
         .env("npm_config_update_notifier", "false")
         .env("npm_config_cache", core.paths.packages().join(".cache"));
     process::run(command)
@@ -152,8 +174,8 @@ fn entry(folder: &Path, command: &str) -> Result<PathBuf> {
         .as_str()
         .or_else(|| bin.as_str().filter(|_| is_named()))
         .ok_or_else(|| failed(format!("the package has no program {command}")))?;
-    let program = package.join(program).canonicalize().map_err(failed)?;
-    if !program.starts_with(package.canonicalize().map_err(failed)?) {
+    let program = system::real_path(package.join(program)).map_err(failed)?;
+    if !program.starts_with(system::real_path(&package).map_err(failed)?) {
         return Err(failed("the program is outside its package"));
     }
     Ok(program)
@@ -181,89 +203,41 @@ pub fn prepare(
 ) -> Result<ProjectProgram> {
     let package = package_dir(core, cli);
     let program = entry(&package, &cli.command)?;
-    let person = core.paths.person().canonicalize()?;
-    let private = directory.private()?.canonicalize()?;
+    let private = system::real_path(directory.private()?)?;
     let home = private.to_string_lossy().into_owned();
     let env: Vec<(String, String)> = cli
         .env
         .iter()
         .map(|(name, value)| (name.clone(), value.replace(HOME_PLACEHOLDER, &home)))
         .collect();
-
-    let runtime = runtime_dir(core).canonicalize()?;
-    let package = package.canonicalize()?;
-    let folder = folder.canonicalize()?;
-    let configuration = [
-        ("FOLDER_AGENTS", ".agents"),
-        ("FOLDER_CLAUDE", ".claude"),
-        ("FOLDER_CODEX", ".codex"),
-        ("FOLDER_GIT", ".git"),
-        ("FOLDER_MCP", ".mcp.json"),
-        ("FOLDER_VSCODE", ".vscode"),
-    ];
-    let paths = [
-        ("PERSON", person.clone()),
-        ("DATA", core.paths.data().canonicalize()?),
-        ("RUNTIME", runtime.clone()),
-        ("PACKAGE", package),
-        ("PRIVATE", private.clone()),
-        ("FOLDER", folder.clone()),
-    ];
-    let paths = paths
-        .into_iter()
-        .chain(configuration.map(|(name, file)| (name, folder.join(file))));
-
-    let quoted = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
-    let mut script = String::from(
-        "#!/bin/sh\n# Dupla writes this file. Runs the program closed in its project.\n",
-    );
-    script.push_str("exec /usr/bin/env -i");
-    let fixed = [
-        ("HOME", person.to_string_lossy().into_owned()),
-        ("TMPDIR", home.clone()),
-        (
-            "PATH",
-            search_path(&runtime.join("bin/node"))
-                .to_string_lossy()
-                .into_owned(),
-        ),
-    ];
-    for (name, value) in fixed.iter().map(|(name, value)| (*name, value)) {
-        script.push_str(&format!(" {name}={}", quoted(value)));
-    }
-    for name in ["USER", "LANG", "TERM", "TZ"] {
-        script.push_str(&format!(" {name}=\"${name}\""));
-    }
-    for (name, value) in &env {
-        script.push_str(&format!(" {name}={}", quoted(value)));
-    }
-    // Only the sign-in has it.
-    if let Some(name) = &cli.login_code {
-        script.push_str(&format!(" ${{{name}:+{name}=\"${name}\"}}"));
-    }
-    script.push_str(&format!(" {SANDBOX}"));
-    for (name, path) in paths {
-        script.push_str(&format!(" -D {name}={}", quoted(&path.to_string_lossy())));
-    }
-    let rules = directory.rules();
-    files::write_private(&rules, RULES.as_bytes())?;
-    script.push_str(&format!(
-        " -f {} {} {} \"$@\"\n",
-        quoted(&rules.to_string_lossy()),
-        quoted(&runtime.join("bin/node").to_string_lossy()),
-        quoted(&program.to_string_lossy()),
-    ));
-
+    let runtime = system::real_path(runtime_dir(core))?;
+    let node = runtime.join(NODE_PROGRAM);
     let programs = directory.programs()?;
-    let launcher = programs.join(&cli.command);
+    let written = enclosure::write_launcher(&Enclosure {
+        command: &cli.command,
+        launchers: &programs,
+        path: search_path(&node),
+        node,
+        program,
+        env: &env,
+        login_code: cli.login_code.as_deref(),
+        person: system::real_path(core.paths.person())?,
+        data: system::real_path(core.paths.data())?,
+        runtime,
+        package: system::real_path(package)?,
+        private,
+        folder: system::real_path(folder)?,
+        rules: directory.rules(),
+    })?;
     // The previous one may have had another name.
     for old in std::fs::read_dir(&programs)?.flatten() {
-        if old.path() != launcher {
-            std::fs::remove_file(old.path())?;
+        // One that is still running can't be deleted in every system: the next time.
+        if !written.contains(&old.path())
+            && let Err(error) = std::fs::remove_file(old.path())
+        {
+            tracing::info!(%error, "Could not delete the launcher of a program");
         }
     }
-    files::write_private(&launcher, script.as_bytes())?;
-    files::make_executable(&launcher)?;
     Ok(ProjectProgram {
         command: cli.command.clone(),
         folder: programs,
@@ -275,8 +249,8 @@ pub fn prepare(
 impl ProjectProgram {
     /// A command of the app itself, in the folder of the project.
     pub fn run(&self, arguments: &[String], folder: &Path) -> tokio::process::Command {
-        let launcher = self.folder.join(&self.command);
-        let mut command = process::clean_command(launcher, SYSTEM_PATH.as_ref());
+        let launcher = enclosure::launcher(&self.folder, &self.command);
+        let mut command = process::clean_command(launcher, &system::system_path());
         command.args(arguments).current_dir(folder);
         command
     }
@@ -284,7 +258,7 @@ impl ProjectProgram {
     /// `path` with this program before any other.
     pub fn search_path(&self, path: &std::ffi::OsStr) -> OsString {
         let mut found = self.folder.clone().into_os_string();
-        found.push(":");
+        found.push(LIST_SEPARATOR);
         found.push(path);
         found
     }
@@ -325,8 +299,8 @@ pub fn forget_unused(core: &Core, used: &[Cli]) {
 
 fn search_path(node: &Path) -> OsString {
     let mut path = node.parent().unwrap_or(node).as_os_str().to_owned();
-    path.push(":");
-    path.push(SYSTEM_PATH);
+    path.push(LIST_SEPARATOR);
+    path.push(system::system_path());
     path
 }
 

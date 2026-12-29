@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::browser::Tabs;
 use crate::editing::{self, Edit};
 use crate::updates::{self, Updates};
-use crate::{Arrivals, closing, finder, printing};
+use crate::{Arrivals, finder, leaving, printing};
 
 type App<'a> = State<'a, Arc<Dupla>>;
 
@@ -38,7 +38,7 @@ pub fn ready(app: App<'_>, arrivals: State<'_, Arrivals>) {
 /// Puts the window away, as its red button does.
 #[tauri::command]
 pub fn close_window(app: AppHandle) {
-    closing::hide_window(&app);
+    leaving::close_window(&app);
 }
 
 // The app itself.
@@ -506,7 +506,7 @@ pub async fn save_pdf(
     let made = printing::print(&handle, html, Some(part.clone())).await;
     let kept = match made {
         Ok(true) => app.keep_made(&workspace_id, &part, &format!("{name}.pdf")),
-        Ok(false) => Err(AppError::internal("the Mac couldn't make the PDF")),
+        Ok(false) => Err(AppError::internal("the system couldn't make the PDF")),
         Err(error) => Err(error),
     };
     if kept.is_err() {
@@ -659,15 +659,23 @@ pub async fn reveal_file(
 /// the dialogs of every page of the browser.
 #[tauri::command]
 pub async fn save_copy(
-    handle: AppHandle,
+    webview: Webview,
     app: App<'_>,
     workspace_id: String,
     path: String,
 ) -> Result<()> {
     let name = path.rsplit('/').next().unwrap_or(&path);
     let mut dialog = AsyncFileDialog::new().set_file_name(name);
-    if let Ok(downloads) = handle.path().download_dir() {
+    if let Ok(downloads) = webview.path().download_dir() {
         dialog = dialog.set_directory(downloads);
+    }
+    if cfg!(windows) {
+        // Without a window to belong to, it can end behind the app.
+        dialog = dialog.set_parent(&webview.window());
+        // Windows hides what a name ends with, so people don't write it: this adds it for them.
+        if let Some((_, ending)) = name.rsplit_once('.') {
+            dialog = dialog.add_filter(ending.to_uppercase(), &[ending]);
+        }
     }
     match dialog.save_file().await {
         Some(target) => app.copy_file(&workspace_id, &path, target.path()),

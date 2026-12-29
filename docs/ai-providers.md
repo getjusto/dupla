@@ -45,7 +45,7 @@ Raising the `oldest` version of a program above Claude Code's stable channel lea
 
 ## Codex (OpenAI)
 
-- Codex runs with a home of its own for each project (`ProjectDir::codex_home`) where `auth.json` is a link to the one in the person's folder. Codex follows it when it renews the session, so both keep working. A copy would end one of them, because each renewal works once.
+- Codex runs with a home of its own for each project (`ProjectDir::codex_home`) where `auth.json` is a link to the one in the person's folder. Codex follows it when it renews the session, so both keep working. A copy would end one of them, because each renewal works once. Windows asks for an administrator to make a link: without one there are two files, and `agents/codex_session_windows.rs` keeps them the same under Codex's own lock.
 - **Only the connection is shared** (`agents/codex_account.rs`): the session and the provider of its configuration. The person's instructions, tools, rules and history for other work stay out. The provider's settings are copied to a file only the person can read.
 - **A chat doesn't mix providers.** When Codex's provider changes, it goes on in a new conversation that starts with what was said (`Connection::provider`).
 - A session that Codex keeps in the Keychain can't be shared, because it belongs to one folder. Signing in from the app keeps it in a file.

@@ -4,13 +4,21 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use futures_util::StreamExt as _;
+use rustls::crypto::{CryptoProvider, ring};
 use url::Url;
 
 use crate::error::{AppError, ErrorCode, Result};
 use crate::identity::{APP_ID, APP_VERSION};
 
 /// A client that never follows redirects: a redirect could carry a credential to another host.
+/// The system decides which certificates are good: a new Windows has almost none, and brings each
+/// one when somebody asks for it.
 pub fn client() -> Result<reqwest::Client> {
+    if CryptoProvider::get_default().is_none() {
+        // The same one that looks for updates. It fails only if somebody else just did it.
+        #[expect(deprecated)]
+        let _ = ring::default_provider().install_default();
+    }
     reqwest::Client::builder()
         .user_agent(format!("{APP_ID}/{APP_VERSION}"))
         .redirect(reqwest::redirect::Policy::none())

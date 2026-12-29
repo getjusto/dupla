@@ -30,6 +30,7 @@ import {useMenuAction} from '../lib/menu.ts'
 import {FILES, type OpenView, type PanelState, panel} from '../lib/panelStore.ts'
 import {RESULTS} from '../lib/references.ts'
 import {useUnseenResults} from '../lib/resultsStore.ts'
+import {isWindows, UNDER_WINDOW_BUTTONS} from '../lib/system.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
 import {LinkItems} from '../menus/LinkItems.tsx'
 import {PageItems} from '../menus/PageItems.tsx'
@@ -71,9 +72,9 @@ export function Panel({
       <ContextMenu items={<PanelItems chatId={chatId} />}>
         <div
           data-tauri-drag-region
-          className={`flex h-12 shrink-0 items-center gap-1 border-b border-border/70 pr-2 ${isUnderWindowButtons ? 'pl-20' : 'pl-2'}`}
+          className={`flex h-12 shrink-0 items-center gap-1 border-b border-border/70 pr-2 ${isUnderWindowButtons ? UNDER_WINDOW_BUTTONS : 'pl-2'}`}
         >
-          {isUnderWindowButtons ? <SidebarButton /> : null}
+          {isUnderWindowButtons && !isWindows ? <SidebarButton /> : null}
           <FilesTab
             isSelected={active === FILES}
             onSelect={() => panel.select(chatId, FILES)}

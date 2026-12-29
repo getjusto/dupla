@@ -1,5 +1,6 @@
 import {type KeyboardEvent, useEffect, useEffectEvent, useRef} from 'react'
 import {parentOf} from '../lib/references.ts'
+import {isWindows} from '../lib/system.ts'
 import {openMenuAt} from '../menus/place.ts'
 import {useFileActions} from './fileActions.ts'
 import type {Selection} from './useSelection.ts'
@@ -73,7 +74,7 @@ function useEditMenu({
   }, [])
 }
 
-/** The keys of Finder, while the person is in the list of files. */
+/** The keys of Finder, or of the Explorer, while the person is in the list of files. */
 export function useFileKeys({
   folder,
   selection,
@@ -108,6 +109,8 @@ export function useFileKeys({
       event.stopPropagation()
       action()
     }
+    if (isWindows && event.key === 'Delete') run(() => remove(chosen))
+    if (isWindows && event.key === 'Backspace') run(() => onGoTo(parentOf(folder)))
     if (event.metaKey) {
       if (event.key === 'Backspace') run(() => remove(chosen))
       if (event.key === 'ArrowUp') run(() => onGoTo(parentOf(folder)))

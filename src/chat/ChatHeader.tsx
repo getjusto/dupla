@@ -4,6 +4,7 @@ import {IconButton} from '../components/Button.tsx'
 import {Menu} from '../components/Menu.tsx'
 import {copy} from '../copy.ts'
 import {useApp} from '../lib/appState.ts'
+import {isWindows, UNDER_WINDOW_BUTTONS} from '../lib/system.ts'
 import {ContextMenu} from '../menus/ContextMenu.tsx'
 import {ChatMenuItems} from '../sidebar/ChatMenuItems.tsx'
 import {ChatNameInput} from '../sidebar/ChatNameInput.tsx'
@@ -25,11 +26,11 @@ export function ChatHeader({
     <header
       data-tauri-drag-region
       // Without the sidebar, the buttons of the window are over this bar.
-      className={`flex h-12 shrink-0 items-center gap-1 pr-2 ${sidebar.isOpen ? 'pl-3' : 'pl-20'}`}
+      className={`flex h-12 shrink-0 items-center gap-1 pr-2 ${sidebar.isOpen ? 'pl-3' : UNDER_WINDOW_BUTTONS}`}
     >
       {sidebar.isOpen ? null : (
         <>
-          <SidebarButton />
+          {isWindows ? null : <SidebarButton />}
           <IconButton label={copy.sidebar.newChat} keys="⌘N" onClick={() => selectChat(null)}>
             <SquarePen className="size-4" />
           </IconButton>

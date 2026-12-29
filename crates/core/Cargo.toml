@@ -16,12 +16,12 @@ base64 = "0.22"
 calamine = "0.41"
 futures-util = "0.3"
 httpdate = "1"
-libc = "0.2"
 portable-pty = "0.9"
 rand = "0.9"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json", "stream", "http2", "charset"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "form", "json", "stream", "http2", "charset"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rust_xlsxwriter = "0.107.0"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
@@ -35,3 +35,23 @@ tracing.workspace = true
 ts-rs = { version = "11", features = ["serde-compat", "serde-json-impl", "no-serde-warnings"] }
 url.workspace = true
 uuid = { version = "1", features = ["v4", "v7"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+quick-xml = "0.42"
+windows = { version = "0.62", features = [
+  "Win32_Graphics_Imaging",
+  "Win32_Security_Authorization",
+  "Win32_Security_Isolation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects",
+  "Win32_System_Ole",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_System_Variant",
+] }
+zip = { version = "9", default-features = false, features = ["deflate"] }

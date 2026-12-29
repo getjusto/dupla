@@ -12,6 +12,7 @@ use url::Url;
 use crate::error::{AppError, ErrorCode, Result};
 use crate::gateway::APP_SERVER;
 use crate::http;
+use crate::system;
 
 /// The version of the specification the app knows.
 const PROTOCOL: u32 = 1;
@@ -28,8 +29,6 @@ pub const MAX_MCP_SERVERS: usize = 16;
 const MAX_SCOPES: usize = 32;
 const MAX_CLIENT_ID_CHARS: usize = 256;
 const MAX_TOOL_NAME_CHARS: usize = 128;
-/// Where macOS keeps its own programs.
-const SYSTEM_FOLDERS: [&str; 4] = ["/bin", "/usr/bin", "/sbin", "/usr/sbin"];
 /// Programs people have that a project can't replace in its terminal.
 const KNOWN_PROGRAMS: [&str; 14] = [
     "brew", "bun", "bunx", "cargo", "claude", "codex", "deno", "docker", "gh", "node", "npm",
@@ -320,10 +319,8 @@ impl Cli {
             }
         }
         let command = &self.command;
-        let is_taken = KNOWN_PROGRAMS.contains(&command.as_str())
-            || SYSTEM_FOLDERS
-                .iter()
-                .any(|folder| std::path::Path::new(folder).join(command).exists());
+        let is_taken =
+            KNOWN_PROGRAMS.contains(&command.as_str()) || system::is_own_program(command);
         if !is_plain(command) || is_taken {
             return Err(invalid(format!("cli.command can't be {command}")));
         }

@@ -12,6 +12,19 @@ use crate::programs::ProjectProgram;
 use crate::store::ProjectRecord;
 
 const ASSISTANT: &str = include_str!("../prompts/assistant.md");
+/// What the assistant can use of the computer, in the place of `{computer}`.
+const COMPUTER: &str = if cfg!(windows) {
+    include_str!("../prompts/computer_windows.md")
+} else {
+    include_str!("../prompts/computer_mac.md")
+};
+/// What a program of a project says when it can't start in the sandbox of Codex, in the place of
+/// `{refusal}`.
+const REFUSAL: &str = if cfg!(windows) {
+    ""
+} else {
+    " (`sandbox_apply: Operation not permitted`)"
+};
 const BROWSER: &str = include_str!("../prompts/browser.md");
 const PROGRAM: &str = include_str!("../prompts/program.md");
 const RUNTIME: &str = include_str!("../prompts/runtime.md");
@@ -50,7 +63,10 @@ pub fn prepare(
     runtime: Runtime<'_>,
 ) -> Result<Instructions> {
     let mut sections = vec![
-        ("assistant", ASSISTANT.trim().to_string()),
+        (
+            "assistant",
+            ASSISTANT.trim().replace("{computer}", COMPUTER.trim()),
+        ),
         ("browser", BROWSER.trim().to_string()),
         ("runtime", runtime.text()),
         ("workspace", describe(workspace)),
@@ -141,6 +157,7 @@ fn describe_program(project: &ProjectRecord, program: &ProjectProgram) -> String
         .collect();
     PROGRAM
         .trim()
+        .replace("{refusal}", REFUSAL)
         .replace("{command}", &program.command)
         .replace("{provider}", &project.file.provider.name)
         .replace("{unreviewed}", unreviewed.trim_end())

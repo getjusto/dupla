@@ -31,6 +31,7 @@ use crate::model::{
     ApprovalStatus, AskedQuestion, QuestionOption,
 };
 use crate::programs::ProjectProgram;
+use crate::system::TEMPORARY_VARIABLES;
 
 /// Codex can only share a session kept in a file: in the Keychain it belongs to one folder.
 const SESSION_IN_FILE: &str = "cli_auth_credentials_store=\"file\"";
@@ -278,14 +279,25 @@ impl Codex<'_> {
         ];
         let mut command = process::command(self.program);
         command.args(["app-server", "--listen", "stdio://"]);
-        for setting in base.iter().chain(settings) {
+        // The one of Windows 11 where there is one, and if not the one that doesn't ask for an
+        // administrator.
+        let sandbox = [
+            "features.prefer_mxc=true".to_string(),
+            "windows.sandbox=\"unelevated\"".to_string(),
+        ];
+        let sandbox = sandbox.iter().filter(|_| cfg!(windows));
+        for setting in base.iter().chain(sandbox).chain(settings) {
             command.args(["-c", setting]);
         }
         command.env("CODEX_HOME", self.home);
         if let Some(turn) = turn {
             command
                 .current_dir(&turn.folder)
-                .env("TMPDIR", turn.chat_dir.temporary())
+                .envs(
+                    TEMPORARY_VARIABLES
+                        .iter()
+                        .map(|name| (name, turn.chat_dir.temporary())),
+                )
                 .env(GATEWAY_TOKEN_VARIABLE, &turn.access.token);
             for (index, server) in turn.mcp_servers.iter().enumerate() {
                 command.envs(mcp::env_for(index, server).env);
@@ -331,9 +343,14 @@ fn filesystem(turn: &Turn) -> String {
     ]
     .map(|name| format!("{}=\"read\"", toml(name)))
     .join(", ");
+    let shared = if cfg!(windows) {
+        ""
+    } else {
+        "\":slash_tmp\"=\"write\", "
+    };
     format!(
         "{{\":root\"=\"read\", \":workspace_roots\"={{\".\"=\"write\", {configuration}}}, \
-         \":slash_tmp\"=\"write\", {}=\"write\"}}",
+         {shared}{}=\"write\"}}",
         toml(turn.chat_dir.temporary()),
     )
 }

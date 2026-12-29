@@ -4,9 +4,14 @@
 
 pub mod commands;
 mod downloads;
+#[cfg_attr(windows, path = "windows/page.rs")]
 mod page;
 pub mod popups;
+#[cfg_attr(windows, path = "windows/recording.rs")]
 mod recording;
+#[cfg(windows)]
+#[path = "windows/sight.rs"]
+mod sight;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -31,9 +36,6 @@ use crate::{MAIN, emit};
 const BLANK: &str = "about:blank";
 /// Before the id of a workspace: its chat doesn't exist until the first message.
 const DRAFT: &str = "workspace:";
-/// Safari's own: some sites refuse a browser they don't know.
-const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 \
-    (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
 /// Pages change address and title by themselves, without loading.
 const WATCH_INTERVAL: Duration = Duration::from_millis(400);
 /// How much bigger or smaller a page can look, as in Safari.
@@ -124,7 +126,7 @@ fn failed(error: impl std::fmt::Display) -> String {
 
 fn fit(webview: &Webview, area: Bounds, view: &BrowserTab) -> Result<(), String> {
     let (bounds, scale) = area.fit(view.viewport);
-    webview.set_bounds(bounds.into()).map_err(failed)?;
+    page::set_bounds(webview, bounds.into()).map_err(failed)?;
     webview.set_zoom(scale * view.zoom).map_err(failed)
 }
 
@@ -245,7 +247,6 @@ impl Tabs {
         let (popup_id, title_id, load_id) = (id.clone(), id.clone(), id.clone());
         let (downloads, download_id) = (self.clone(), id.clone());
         let builder = WebviewBuilder::new(&id, WebviewUrl::External(blank))
-            .user_agent(USER_AGENT)
             .initialization_script(PAGE_LOG)
             .zoom_hotkeys_enabled(false)
             .focused(false)
@@ -281,6 +282,10 @@ impl Tabs {
             Some(to) => builder.initialization_script(to.script),
             None => builder,
         };
+        let builder = match page::USER_AGENT {
+            Some(name) => builder.user_agent(name),
+            None => builder,
+        };
         let builder = match page::data_store(&workspace) {
             Some(store) => builder.profile_identifier(store),
             // Before macOS 14 there is one store for every page: better none.
@@ -295,7 +300,8 @@ impl Tabs {
         let webview = window
             .add_child(builder, place.position, place.size)
             .map_err(failed)?;
-        webview.hide().map_err(failed)?;
+        page::set_bounds(&webview, place).map_err(failed)?;
+        page::hide(&webview).map_err(failed)?;
         let (dialogs, failures) = (self.clone(), self.clone());
         let (dialog_id, failure_id) = (id.clone(), id.clone());
         page::listen(
@@ -431,10 +437,10 @@ impl Tabs {
             (others, tab.webview.clone(), tab.view.clone())
         };
         for other in others {
-            other.hide().map_err(failed)?;
+            page::hide(&other).map_err(failed)?;
         }
         fit(&webview, area, &view)?;
-        webview.show().map_err(failed)
+        page::show(&webview).map_err(failed)
     }
 
     /// Makes a page look bigger or smaller, besides what its size asks for.
@@ -494,7 +500,7 @@ impl Tabs {
     /// Does what the Edit menu does in a page, which the menu of the interface had hidden.
     pub fn edit(&self, tab_id: &str, edit: Edit) -> Result<(), String> {
         let webview = self.webview(tab_id)?;
-        webview.show().map_err(failed)?;
+        page::show(&webview).map_err(failed)?;
         editing::edit(&webview, edit).map_err(|error| failed(error.detail))
     }
 
@@ -506,9 +512,15 @@ impl Tabs {
     fn hide(&self) -> Result<(), String> {
         let placed = self.state().placed.clone();
         match placed.map(|(tab_id, _)| self.webview(&tab_id)) {
-            Some(Ok(webview)) => webview.hide().map_err(failed),
-            _ => Ok(()),
+            Some(Ok(webview)) => page::hide(&webview).map_err(failed)?,
+            _ => return Ok(()),
         }
+        // Windows leaves the keyboard in the page that nobody sees: what covers it needs it.
+        #[cfg(windows)]
+        if let Some(interface) = self.app.get_webview(MAIN) {
+            interface.set_focus().map_err(failed)?;
+        }
+        Ok(())
     }
 }
 
@@ -569,7 +581,7 @@ impl Browser for Tabs {
                 tab.load_error = None;
                 tab.url = Some(url.to_string());
             });
-            webview.navigate(url).map_err(failed)
+            page::load(&webview, url)
         })
     }
 
@@ -666,11 +678,7 @@ impl Browser for Tabs {
     fn start_recording<'a>(&'a self, tab_id: &'a str) -> Answer<'a, ()> {
         Box::pin(async move {
             let webview = self.webview(tab_id)?;
-            let id = tab_id.to_string();
-            let has_started = page::picture(&webview, recording::MAX_WIDTH, move |image| {
-                image.is_some_and(|image| recording::start(&id, image))
-            });
-            if !has_started.await? {
+            if !page::start_recording(&webview, tab_id).await? {
                 return Err("The recording could not start.".to_string());
             }
             self.update(tab_id, |tab| tab.is_recording = true);
@@ -678,11 +686,7 @@ impl Browser for Tabs {
             tauri::async_runtime::spawn(async move {
                 loop {
                     tokio::time::sleep(recording::FRAME_INTERVAL).await;
-                    let id = id.clone();
-                    let goes_on = page::picture(&webview, recording::MAX_WIDTH, move |image| {
-                        image.is_none_or(|image| recording::add_frame(&id, image))
-                    });
-                    if !goes_on.await.unwrap_or(false) {
+                    if !page::record_frame(&webview, &id).await {
                         return;
                     }
                 }

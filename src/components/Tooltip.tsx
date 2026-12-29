@@ -1,5 +1,6 @@
 import {Tooltip as RadixTooltip} from 'radix-ui'
 import type {FocusEvent, ReactNode} from 'react'
+import {keysText} from '../lib/system.ts'
 
 /** The first one waits a little; going from one control to the next doesn't. */
 export function TooltipProvider({children}: {children: ReactNode}) {
@@ -37,7 +38,7 @@ export function Tooltip({
           className="pointer-events-none z-50 flex max-w-64 items-center gap-2 rounded-md bg-zinc-900 px-2 py-1 text-xs text-white shadow-popup"
         >
           {text}
-          {keys ? <span className="shrink-0 text-white/60">{keys}</span> : null}
+          {keys ? <span className="shrink-0 text-white/60">{keysText(keys)}</span> : null}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>
     </RadixTooltip.Root>
